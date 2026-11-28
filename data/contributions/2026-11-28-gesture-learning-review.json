@@ -1,0 +1,72 @@
+{
+  "id": "learning-20261128-gestures",
+  "captured": "2026-11-28",
+  "status": "reviewed-reference-not-live",
+  "source": {
+    "kind": "user-supplied-screen-recording",
+    "filename": "ScreenRecording_11-28-2026 15-35-51_1.mp4",
+    "sha256": "2690ae0c069eb734edc374b0b3557ff81aec7daa314048259431ae4ca4522459",
+    "durationSeconds": 20.1,
+    "visibleCreator": "My Daily Spanish",
+    "publicPermalink": null,
+    "inspection": "Visual frames and on-screen captions; audio not transcribed."
+  },
+  "observations": [
+    {
+      "seconds": [
+        6,
+        9
+      ],
+      "claim": "The clip applies corte de manga to the raised-middle-finger gesture.",
+      "status": "terminology-conflict-needs-context"
+    },
+    {
+      "seconds": [
+        0,
+        15
+      ],
+      "observation": "An advertisement overlays part of the video.",
+      "handling": "Unrelated advertising excluded."
+    }
+  ],
+  "findings": [
+    {
+      "term": "peineta",
+      "sense": "offensive raised-middle-finger gesture",
+      "region": "es-ES",
+      "regionEvidence": "DLE explicitly marks the gesture sense Spain.",
+      "register": "colloquial; obscene/offensive gesture",
+      "source": "https://dle.rae.es/peineta",
+      "locator": "peineta, sense 3",
+      "checked": "2026-11-28",
+      "englishUs": "give someone the middle finger",
+      "englishUk": "give someone the middle finger",
+      "exampleEs": "Le hizo una peineta.",
+      "exampleEn": "She gave him the middle finger.",
+      "exampleStatus": "Original editorial draft; local review pending."
+    },
+    {
+      "term": "corte de mangas",
+      "variant": "corte de manga",
+      "sense": "offensive gesture involving a raised bent arm and the opposite hand; the middle finger may also be extended",
+      "region": null,
+      "regionEvidence": "The consulted DLE sense has no country label; no Ecuador or other country attribution inferred.",
+      "register": "colloquial; obscene/offensive gesture",
+      "source": "https://dle.rae.es/corte",
+      "locator": "corte¹, complex form corte de mangas",
+      "checked": "2026-11-28",
+      "englishGuidance": "Describe the arm gesture when physical precision matters. Do not equate it automatically with a lone raised middle finger."
+    }
+  ],
+  "learningRule": "Retain gesture form, pragmatic intent, register and geographic evidence separately. A social-video caption is a candidate claim, not automatic dictionary truth.",
+  "verification": {
+    "dictionarySensesInspected": true,
+    "gestureTermConflictRecorded": true,
+    "nativeSpeakerReviewed": false,
+    "corpusChecked": false,
+    "translationRulesChanged": false,
+    "liveDictionaryChanged": false,
+    "modelWeightsTrained": false
+  },
+  "reuse": "Concise source observations and original practice drafts only. No video/audio, advertising, source screenshots or copied lesson embedded in Habla."
+}
