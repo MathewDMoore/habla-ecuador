@@ -198,6 +198,22 @@ const HablaSpanishContext = (() => {
     sourceName:'El Universo · Guayaquil usage',
     url:'https://www.eluniverso.com/noticias/informes/como-es-la-movida-estas-25-frases-y-palabras-forman-parte-del-dia-a-dia-del-guayaquileno-nota/'
   };
+  function gestureExpression(text,{source='es-EC',target='en-US',purpose='everyday'}={}) {
+    if(!source.startsWith('es-')||!['en-US','en-GB'].includes(target)||purpose==='academic')return null;
+    // Complete expressions only; preserve quotes, negation and longer passages.
+    const key=plain(text.trim()).replace(/[.!]$/,'');
+    const arm=/^(?:(hacer|dar) un |estoy haciendo un )?corte de mangas?$/.test(key);
+    const finger=/^(?:hacer (?:una|la)|dar una) peineta$/.test(key);
+    if(!arm&&!finger)return null;
+    const result=arm
+      ? key.startsWith('estoy ')?"I’m making an obscene arm gesture":/^(hacer|dar) /.test(key)?"to make an obscene arm gesture":"an obscene arm gesture"
+      : "to give someone the middle finger";
+    return {id:arm?'gesture-corte-mangas':'gesture-peineta',term:arm?'corte de mangas':'hacer una peineta',text:result,
+      register:'Obscene / offensive gesture',
+      scope:arm?'RAE describes a raised bent arm struck with the opposite hand; the middle finger may also be extended. No Mexican or Ecuadorian frequency claim.':'RAE marks the middle-finger sense of peineta for Spain; use elsewhere needs regional evidence.',
+      note:arm?'This is an offensive gesture, not cutting a sleeve. The arm gesture and a lone raised middle finger can convey similar contempt but are physically distinct.':'This expression refers to the offensive middle-finger gesture. The isolated word peineta can also mean a decorative comb.',
+      url:arm?'https://dle.rae.es/corte':'https://dle.rae.es/peineta'};
+  }
   function figurativeExpression(text,{source='es-EC',target='en-US',purpose='everyday'}={}) {
     const match=text.trim().match(/^¡?tengo[ \t]+una[ \t]+leona([.!?])?$/i);
     if(!source.startsWith('es')||!['en-US','en-GB'].includes(target)||!match||match[1]==='?')return null;
@@ -837,7 +853,7 @@ const HablaSpanishContext = (() => {
       return JSON.parse(JSON.stringify(publicEntry));
     });
   }
-  return {dictionaryMeanings,analyse,refine,workSense,prepare,residue,slang,chooseSlangMeaning,dictionary,translateEnglishVulgarity,translateIndifferenceExpression,wordMeanings,figurativeExpression,documentedVulgarInsult};
+  return {gestureExpression,dictionaryMeanings,analyse,refine,workSense,prepare,residue,slang,chooseSlangMeaning,dictionary,translateEnglishVulgarity,translateIndifferenceExpression,wordMeanings,figurativeExpression,documentedVulgarInsult};
 })();
 if(typeof module!=='undefined' && module.exports)module.exports=HablaSpanishContext;
 

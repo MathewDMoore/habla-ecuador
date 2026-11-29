@@ -102,7 +102,7 @@ const phrases = [
   { en:"I was cleared to go back to work today with no limitations, but I convinced the doctor to give me another week to recover.", es:"Hoy me autorizaron a volver al trabajo sin restricciones, pero convencí al doctor de que me diera una semana más para recuperarme.", natural:"Hoy me dieron el alta para volver al trabajo sin restricciones, pero convencí al doctor de que me diera una semana más para recuperarme.", note:"Me dieron el alta is natural for medical clearance. Para recuperarme sounds more idiomatic than a literal translation of healing time.", register:"Medical/work · neutral Ecuador", keys:["hoy me dieron el alta","me autorizaron a volver al trabajo"] },
 ];
 
-const APP_VERSION = "0.27.56 · build 267";
+const APP_VERSION = "0.27.57 · build 268";
 
 const TRANSLATOR_LANGUAGES = {
   "en-US": {label:"U.S. English", family:"en", voice:"en-US"},
@@ -3340,6 +3340,11 @@ function reviewedMeaningTranslation(text,{source,target,purpose="everyday"}={}) 
 
 async function requestGeneralTranslation(text, way=direction, {purpose=translationPurpose, source=sourceLanguage, target=targetLanguage, isCurrent=()=>true, onDevice=typeof HablaOffline !== "undefined" && HablaOffline.shouldUse(), inputType, chunkProgress, musicSourceMode, receiveAlternatives}={}) {
   if (text.length > 8000) throw translationFailure("research_limit");
+  const gesture=typeof HablaSpanishContext!=="undefined" ? HablaSpanishContext.gestureExpression(text,{source,target,purpose}) : null;
+  if(gesture) {
+    if(!isCurrent())throw translationFailure("superseded");
+    return gesture.text;
+  }
   const reviewedMeaning = reviewedMeaningTranslation(text,{source,target,purpose});
   if (reviewedMeaning !== null) {
     if (!isCurrent()) throw translationFailure("superseded");
@@ -4248,12 +4253,18 @@ async function renderTranslation({allowImported=false, allowMusic=false}={}) {
         $("#literal-result").textContent = documentedInsult.literal;
         $("#usage-note").innerHTML = `<strong>${escapeHtml(documentedInsult.register)}</strong><span>${escapeHtml(documentedInsult.scope)} ${escapeHtml(documentedInsult.note)} <a href="${escapeHtml(documentedInsult.url)}" target="_blank" rel="noopener noreferrer">ASALE · Dictionary of Americanisms</a></span>`;
       }
+      const gestureMeaning = !autoMusic && HablaSpanishContext.gestureExpression(sourceText,requestContext);
+      if(gestureMeaning) {
+        $("#translation-result .result-label").textContent = languageLabel(targetLanguage) + " · gesture expression";
+        $("#literal-result").textContent = gestureMeaning.register;
+        $("#usage-note").innerHTML = "<strong>"+escapeHtml(gestureMeaning.note)+"</strong><span>"+escapeHtml(gestureMeaning.scope)+' <a href="'+gestureMeaning.url+'" target="_blank" rel="noopener noreferrer">RAE · checked gesture sense</a></span>';
+      }
       if(regionalIdiom?.preferIdiomatic) {
         $("#translation-result .result-label").textContent = `${languageLabel(targetLanguage)} · Guayaquil idiom`;
         $("#literal-result").textContent = "Local editorial expression";
         $("#usage-note").textContent = regionalIdiom.note;
       }
-      if (onDevice && !regionalIdiom?.preferIdiomatic && !referenceMatch && !localVulgarity && !localIndifference && !documentedInsult && !wordMeanings.length) {
+      if (onDevice && !gestureMeaning && !regionalIdiom?.preferIdiomatic && !referenceMatch && !localVulgarity && !localIndifference && !documentedInsult && !wordMeanings.length) {
         $("#literal-result").textContent += " · On-device machine draft";
         $("#usage-note").innerHTML += "<p>Translated on this device without the online service. Review regional wording and research terminology.</p>";
       }
@@ -7057,7 +7068,7 @@ function init() {
       HablaTutorial.bind({navigate:openView,launchQuery}));
   }
   const updateRegistration = "serviceWorker" in navigator
-    ? navigator.serviceWorker.register("sw.js?v=267", {updateViaCache:"none"}).catch(() => null)
+    ? navigator.serviceWorker.register("sw.js?v=268", {updateViaCache:"none"}).catch(() => null)
     : Promise.resolve(null);
   if(typeof HablaUpdates!=="undefined") HablaUpdates.start({version:APP_VERSION,registration:updateRegistration,isProtected:()=>Boolean(
     recognition || activeRecognitionButton || dictionaryPracticeSession || lessonStep > 1 || musicListening || musicCapturedText || musicPassages.length

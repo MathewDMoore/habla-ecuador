@@ -37,6 +37,9 @@ jobs:
       - name: Verify both shared YouTube embeds and learning-source evidence
         run: node --test tests/embedded-shared-videos.test.cjs tests/shared-learning-links.test.cjs tests/youtube-share-player.test.cjs
 
+      - name: Verify gesture expressions and provider bypass
+        run: node tests/gesture-expression.test.cjs
+
       - name: Validate JavaScript syntax
         run: |
           node --check app.js
