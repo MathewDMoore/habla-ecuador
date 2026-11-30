@@ -1,0 +1,46 @@
+{
+  "reviewed": "2026-11-29",
+  "sources": [
+    {
+      "id": "languageguide",
+      "url": "https://www.languageguide.org/",
+      "access": "free",
+      "license": "unverified",
+      "mode": "reference",
+      "methods": [
+        "visual vocabulary",
+        "listening",
+        "speaking"
+      ],
+      "allowImport": false,
+      "allowAutomatedCollection": false,
+      "regionalEvidence": []
+    },
+    {
+      "id": "lingohut",
+      "url": "https://www.lingohut.com/",
+      "access": "unverified",
+      "license": "unverified",
+      "mode": "reference",
+      "methods": [],
+      "allowImport": false,
+      "allowAutomatedCollection": false,
+      "regionalEvidence": []
+    },
+    {
+      "id": "edx",
+      "url": "https://www.edx.org/learn/language",
+      "access": "mixed",
+      "license": "course-specific",
+      "mode": "reference",
+      "methods": [
+        "structured curriculum",
+        "practice",
+        "assessment"
+      ],
+      "allowImport": false,
+      "allowAutomatedCollection": false,
+      "regionalEvidence": []
+    }
+  ]
+}
