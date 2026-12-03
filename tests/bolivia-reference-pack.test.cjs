@@ -43,12 +43,13 @@ test('all three research sources appear with clear license and engine limitation
  const app=fs.readFileSync('app.js','utf8');
  assert.match(app,/regional-ambiguity/);
  assert.match(app,/renderRegionalSourceCoverage/);
+ const shell=fs.readFileSync('sw.js','utf8');
+ const regionalAsset=shell.match(/regional-vocabulary\.js\?v=\d+/)?.[0];
+ const contextAsset=shell.match(/spanish-context\.js\?v=\d+/)?.[0];
+ assert.ok(regionalAsset&&contextAsset,'offline shell must cache the regional files with explicit versions');
  for(const page of ['index.html','translator.html']){
   const html=fs.readFileSync(page,'utf8');
-  assert.match(html,/regional-vocabulary\.js\?v=253/);
-  assert.match(html,/spanish-context\.js\?v=263/);
+  assert.ok(html.includes(regionalAsset),page+' uses a different regional vocabulary asset than the offline shell');
+  assert.ok(html.includes(contextAsset),page+' uses a different Spanish context asset than the offline shell');
  }
- const shell=fs.readFileSync('sw.js','utf8');
- assert.match(shell,/regional-vocabulary\.js\?v=253/);
- assert.match(shell,/spanish-context\.js\?v=263/);
 });
