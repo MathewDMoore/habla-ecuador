@@ -490,6 +490,35 @@ async function main(){
  failure=false;const before=requests.length;
  assert.equal(await run('requestGeneralTranslation(partial,"ec-en")'),context.partial);
  assert.equal(requests.length,before+1,'retry reuses successful chunks and requests only failed remainder');
+ // Generic safeguard: a provider or offline engine must not convert
+ // a full ordinary phrase into texting shorthand such as "TY".
+ fresh();handler=async()=>ok('TY');
+ await assert.rejects(run('requestGeneralTranslation("Muchas gracias por todo.","ec-en",{source:"es-BO",target:"en-US",onDevice:false})'),
+  e=>e.code==='unreliable_response');
+ assert.equal(run('translationChunkCache.size'),0,'unreliable provider output must not be cached');
+ fresh();handler=async text=>({
+  ok:true,status:200,json:async()=>({responseStatus:200,
+    responseData:{translatedText:'Thank you for coming.'},
+    matches:[{segment:text,translation:'TY',match:1},
+      {segment:text,translation:'Thanks for coming.',match:1}]})
+ });
+ run('capturedAlternatives=[]');
+ assert.equal(await run('requestGeneralTranslation("Gracias por venir.","ec-en",{source:"es-BO",target:"en-US",onDevice:false,receiveAlternatives:x=>capturedAlternatives=x})'),
+  'Thank you for coming.');
+ assert.deepEqual(Array.from(run('capturedAlternatives')),['Thanks for coming.'],
+  'provider alternatives keep valid exact-source wording but exclude unrequested abbreviations');
+ assert.equal(run('unrequestedTextingShorthand("TY","TY",{way:"ec-en"})'),false,
+  'genuine shorthand source should not be misclassified');
+ assert.equal(run('unrequestedTextingShorthand("TY","Gracias",{way:"ec-en",purpose:"academic"})'),false,
+  'academic quotations must remain untouched');
+ fresh();
+ const previousOffline=context.HablaOffline;
+ context.HablaOffline={shouldUse:()=>true,translate:async()=> 'TY'};
+ await assert.rejects(run('requestGeneralTranslation("Muchas gracias por todo.","ec-en",{source:"es-BO",target:"en-US",onDevice:true})'),
+  e=>e.code==='unreliable_response');
+ context.HablaOffline=previousOffline;
+ assert.equal(requests.length,0,'offline quality check does not send text to the online service');
+
  fresh();handler=async()=>({ok:true,status:200,json:async()=>({responseStatus:200,quotaFinished:true,responseData:{translatedText:'MYMEMORY WARNING: YOU USED ALL AVAILABLE FREE TRANSLATIONS FOR TODAY.'}})});
  await assert.rejects(run('requestGeneralTranslation("prueba nueva","ec-en")'),e=>e.code==='quota');
  assert.equal(run('translationChunkCache.size'),0,'quota warnings never become cached drafts');
