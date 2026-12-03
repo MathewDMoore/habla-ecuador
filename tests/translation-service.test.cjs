@@ -58,7 +58,7 @@ async function main(){
  for(const locale of ['es-BO','es-EC','es-PE','es-MX']){
   for(const [target,primary] of [['en-US','The concert was awesome.'],['en-GB','The concert was brilliant.']]){
    run('sourceLanguage='+JSON.stringify(locale)+';targetLanguage='+JSON.stringify(target)+';direction="ec-en";translationPurpose="everyday"');
-   for(const input of ['El concierto estuvo bacán','El concierto estuvo bacán.','¡El concierto estuvo bacán!']){
+   for(const input of ['El concierto estuvo bacán','El concierto estuvo bacán.','¡El concierto estuvo bacán!','El concierto estuvo bacana','El concierto estuvo bacana.','El concierto estuvo bacano']){
     element('#translator-input').value=input;
     await run('renderTranslation()');
     assert.equal(element('#natural-result').textContent,primary,locale+' '+target+' '+input);
@@ -70,9 +70,29 @@ async function main(){
    }
   }
  }
+ // Real screen recording: user typed an unaccented/feminine variant,
+ // the translation fell through and the provider returned no result.
+ run('sourceLanguage="es-EC";targetLanguage="en-US";direction="ec-en";translationPurpose="everyday"');
+ for(const input of ['El concierto estuvo bacana','El concierto estuvo bacana.','El concierto estuvo bacano']){
+  element('#translator-input').value=input;
+  await run('renderTranslation()');
+  assert.equal(element('#natural-result').textContent,'The concert was awesome.');
+  assert.equal(element('#translator-input').value,input,'do not silently rewrite what user typed');
+  assert.ok(!element('#translation-result').hidden,'result visible without a retry');
+  assert.deepEqual(Array.from(run('translationWordingAlternatives().map(x=>x.text)')),[
+   'The concert was great.','The concert was fantastic.','The concert was amazing.'
+  ]);
+ }
+ assert.match(element('#usage-note').textContent,/positive bacán\/bacana/);
+ element('#translator-input').value='El concierto estuvo bacana';
+ await run('renderTranslation()');
+ assert.match(element('#usage-note').textContent,/gender-agreement mismatch/);
+ assert.equal(requests.length,0,'documented praise variations avoid failing provider and offline pack');
+
  run('sourceLanguage="es-BO";targetLanguage="en-US";direction="ec-en"');
  for(const [input,expected] of [
-  ['La fiesta estuvo bacán','The party was awesome.'],
+  ['La fiesta estuvo bacán','The party was awesome.',
+  ['La fiesta estuvo bacana','The party was awesome.']],
   ['La película fue bacán','The movie was awesome.'],
   ['El evento está bacán','The event is awesome.']
  ]){
