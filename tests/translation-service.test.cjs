@@ -53,6 +53,46 @@ async function main(){
  }
  assert.equal(requests.length,0,'dictionary meanings work without a translation provider');
 
+ // iPhone regression: the Bolivian setting must not produce
+ // "The concert was Bán" from the already curated regional phrase example.
+ for(const locale of ['es-BO','es-EC','es-PE','es-MX']){
+  for(const [target,primary] of [['en-US','The concert was awesome.'],['en-GB','The concert was brilliant.']]){
+   run('sourceLanguage='+JSON.stringify(locale)+';targetLanguage='+JSON.stringify(target)+';direction="ec-en";translationPurpose="everyday"');
+   for(const input of ['El concierto estuvo bacán','El concierto estuvo bacán.','¡El concierto estuvo bacán!']){
+    element('#translator-input').value=input;
+    await run('renderTranslation()');
+    assert.equal(element('#natural-result').textContent,primary,locale+' '+target+' '+input);
+    assert.equal(element('#translator-input').value,input,'preserve the original source');
+    assert.deepEqual(Array.from(run('translationWordingAlternatives().map(x=>x.text)')),[
+     'The concert was great.','The concert was fantastic.','The concert was amazing.'
+    ]);
+    assert.match(element('#usage-note').textContent,/separate.*wealthy-person noun.*Bolivia/i);
+   }
+  }
+ }
+ run('sourceLanguage="es-BO";targetLanguage="en-US";direction="ec-en"');
+ for(const [input,expected] of [
+  ['La fiesta estuvo bacán','The party was awesome.'],
+  ['La película fue bacán','The movie was awesome.'],
+  ['El evento está bacán','The event is awesome.']
+ ]){
+  element('#translator-input').value=input;
+  await run('renderTranslation()');
+  assert.equal(element('#natural-result').textContent,expected);
+ }
+ for(const unrelated of [
+  'Ese bacán tiene varios negocios.',
+  'El concierto estuvo aburrido.',
+  'El concierto estuvo bacán pero fue corto.',
+  'El concierto estuvo bacán en Bolivia.'
+ ]){
+  assert.equal(run('reviewedMeaningTranslation('+JSON.stringify(unrelated)+',{source:"es-BO",target:"en-US",purpose:"everyday"})'),null,
+   'do not invent or override other contexts: '+unrelated);
+ }
+ assert.equal(run('reviewedMeaningTranslation("El concierto estuvo bacán.",{source:"es-BO",target:"en-US",purpose:"academic"})'),null);
+ assert.equal(requests.length,0,'reviewed event praise bypasses mistranslating provider/cache');
+
+
  // The user's two screenshots are two phonetic versions of ONE intended
  // slogan. Prefer the contextual, user-confirmed meaning to provider gibberish.
  for(const locale of ['es-MX','es-EC']){
