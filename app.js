@@ -5469,6 +5469,32 @@ function clearConversation() {
   $("#conversation-status").textContent = "Conversation cleared. Nothing was stored.";
 }
 
+// Safari/WebKit may reject a normal fetch() after the browser enters
+// airplane mode even when the service worker precached the public dictionary.
+// Read only Habla's bundled, public JSON references from Cache Storage first
+// while offline. Never apply this fallback to user text or translation APIs.
+async function fetchEvidenceFile(path,{signal}={}) {
+  if(!/^data\/[a-z0-9-]+\.json$/.test(path))
+    throw new Error("Only bundled public dictionary files can use the offline cache.");
+  const fromCache=async()=>{
+    if(typeof caches==="undefined" || typeof caches.match!=="function")return null;
+    try { const response=await caches.match(path); return response?.ok ? response : null; }
+    catch { return null; }
+  };
+  if(navigator.onLine===false) {
+    const cached=await fromCache();
+    if(cached)return cached;
+  }
+  try {
+    const response=await fetch(path,{cache:"no-cache",signal});
+    return response?.ok ? response : (await fromCache())||response;
+  } catch(error) {
+    const cached=await fromCache();
+    if(cached)return cached;
+    throw error;
+  }
+}
+
 async function loadEvidence() {
   const status = $("#dictionary-status");
   if (!status) return;
@@ -5483,7 +5509,7 @@ async function loadEvidence() {
       "data/review-queue.json",
       "data/ecuador-bolivia-comparisons-v1.json"
     ];
-    const responses = await Promise.all(paths.map(path => fetch(path, {cache:"no-cache",signal:controller.signal})));
+    const responses = await Promise.all(paths.map(path => fetchEvidenceFile(path,{signal:controller.signal})));
     if (responses.some(response => !response.ok)) throw new Error("source file unavailable");
     const [learner, vocabulary, candidates, sources, queue, comparisons] = await Promise.all(responses.map(response => response.json()));
     evidenceSources = new Map(sources.map(source => [source.id, source]));
