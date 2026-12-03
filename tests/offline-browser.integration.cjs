@@ -1,6 +1,6 @@
 // Optional real-model check. Requires Playwright/Chromium and downloads the public pack.
 const assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path'),http=require('node:http');
-const {chromium}=require(process.env.HABLA_PLAYWRIGHT_MODULE||'playwright');
+const {chromium,webkit}=require(process.env.HABLA_PLAYWRIGHT_MODULE||'playwright');
 async function main(){
  const root=path.resolve(__dirname,'..');
  const server=http.createServer((req,res)=>{
@@ -18,7 +18,9 @@ async function main(){
   fs.readFile(file,(error,body)=>{res.writeHead(error?404:200,{'Content-Type':types[path.extname(file)]||'application/octet-stream'});res.end(error?'missing':body);});
  });
  await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));
- const browser=await chromium.launch({headless:true,args:['--no-sandbox']});
+ const browserKind=process.env.HABLA_OFFLINE_BROWSER==='webkit'?'webkit':'chromium';
+ const browser=await (browserKind==='webkit'?webkit:chromium).launch(
+   browserKind==='chromium'?{headless:true,args:['--no-sandbox']}:{headless:true});
  const context=await browser.newContext({ignoreHTTPSErrors:true});
  let onlineTranslationCalls=0;
  context.on('request',r=>{if(r.url().includes('api.mymemory.translated.net'))onlineTranslationCalls++;});
@@ -48,7 +50,7 @@ async function main(){
   const results=await page.evaluate(async()=>({es:await HablaOffline.translate('The water is cold.','en-ec'),en:await HablaOffline.translate('El agua está fría.','ec-en'),data:await fetch('data/vocabulary.json').then(r=>r.ok),shell:document.querySelector('[data-app-version]').textContent}));
   assert.match(results.es.toLowerCase(),/agua/);assert.match(results.en.toLowerCase(),/water/);assert.equal(results.data,true);assert.match(results.shell,new RegExp('build '+JSON.parse(fs.readFileSync(path.join(root,'app-version.json'),'utf8')).build+'\\b'));
   assert.equal(onlineTranslationCalls,0);
-  console.log(JSON.stringify({offlineReopen:true,actualModels:true,...results,onlineTranslationCalls}));
+  console.log(JSON.stringify({browser:browserKind,offlineReopen:true,actualModels:true,...results,onlineTranslationCalls}));
  }finally{await browser.close();await new Promise(resolve=>server.close(resolve));}
 }
 main().catch(error=>{console.error(error);process.exitCode=1});
