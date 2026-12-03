@@ -200,7 +200,9 @@ async function main(){
   repairCtx.navigator.onLine=true;
   assert.equal(await repairRun('HablaOffline.pruneObsoleteModelFiles()'),1);
   assert.equal(publicModels.has(oldV3Url),false,'remove only incompatible public v3 model files');
-  assert.equal(publicModels.has(damagedUrl),true,'keep compatible model revision and incomplete download');
+  const compatibleRevision=repairRun('HablaOffline.MODELS["ec-en"].revision');
+  assert.equal(publicModels.has(`https://huggingface.co/Xenova/opus-mt-es-en/resolve/${compatibleRevision}/onnx/encoder_model_quantized.onnx`),true,
+    'keep compatible model files and intact partial downloads');
   assert.equal((await anotherApp.match('https://other.example/saved-file')).ok,true);
   assert.equal(repairStorage.get('saved-paper'),'PRIVATE USER DRAFT','no user content changes');
   await repairRun('HablaOffline.bind()');
