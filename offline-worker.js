@@ -17,7 +17,7 @@ function permittedModelDownload(request) {
     return Object.values(MODELS).some(model=>{
       const prefix=`/${model.id}/resolve/${model.revision}/`;
       const file=url.pathname.startsWith(prefix) ? url.pathname.slice(prefix.length) : "";
-      return file.length>0 && /^[A-Za-z0-9_.\\/-]+$/.test(file) && !file.includes("..");
+      return file.length>0 && file.split("/").every(part=>/^[A-Za-z0-9_.-]+$/.test(part) && part!=="." && part!=="..");
     });
   } catch {return false;}
 }
