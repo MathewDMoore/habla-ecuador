@@ -3404,7 +3404,7 @@ async function requestGeneralTranslation(text, way=direction, {purpose=translati
     if (!isCurrent()) throw translationFailure("superseded");
     return reviewedMeaning.text;
   }
-  const reviewedExample = typeof HablaSpanishContext!=="undefined"
+  const reviewedExample = typeof HablaSpanishContext!=="undefined" && languageFamily(source)==="es"
     ? HablaSpanishContext.reviewedExample(text,{source,target,purpose}) : null;
   if (reviewedExample) {
     if (!isCurrent()) throw translationFailure("superseded");
@@ -4195,7 +4195,7 @@ async function renderTranslation({allowImported=false, allowMusic=false}={}) {
     }
     return;
   }
-  const reviewedExample = !autoMusic && translationPurpose !== "academic"
+  const reviewedExample = !autoMusic && translationPurpose !== "academic" && languageFamily(sourceLanguage)==="es"
     ? HablaSpanishContext.reviewedExample(sourceText,requestContext) : null;
   if(reviewedExample){
     if(!current())return;
@@ -4774,6 +4774,17 @@ function translationWordingAlternatives() {
   const phrase=localRoute || candidate?.sharedSpanish ? candidate : null;
   const insult=typeof HablaSpanishContext!=="undefined"
     ? HablaSpanishContext.documentedVulgarInsult(completed.source,{source:sourceLanguage,target:targetLanguage,purpose:translationPurpose}) : null;
+  // Reverse regional examples are suggestions, never an automatic override
+  // of the user's neutral English→Spanish translation. The target region and
+  // entire source sentence still must match source-linked evidence.
+  const reverseExample=languageFamily(sourceLanguage)==="en" && languageFamily(targetLanguage)==="es" &&
+    typeof HablaSpanishContext!=="undefined"
+      ? HablaSpanishContext.reviewedExample(completed.source,{
+        source:sourceLanguage,target:targetLanguage,purpose:translationPurpose}) : null;
+  const regionalChoices=reverseExample ? [{
+    text:reverseExample.text,label:`Documented ${languageLabel(targetLanguage)} alternative / Alternativa regional`,
+    note:reverseExample.note,url:reverseExample.url
+  }] : [];
   const reviewedChoices=Array.isArray(completed.reviewedAlternatives) ? completed.reviewedAlternatives : null;
   const choices=reviewedChoices || (dictionaryChoices.length ? dictionaryChoices : null) || (insult ? insult.alternatives : phrase ? phrase.alternatives?.[languageFamily(targetLanguage)] || (languageFamily(targetLanguage)==="es"
     ? [{text:phrase.es,label:"Direct wording / Versión directa",note:"A direct version of the source. / Una versión directa del original."},
@@ -4788,7 +4799,7 @@ function translationWordingAlternatives() {
     note:"Exact source match. Review the wording in context. / Coincide con el texto original. Revisa la variante en contexto."
   }));
   return choices.flatMap(choice=>typeof choice.text==="string" ? choice.text.split(" / ").map(text=>({...choice,text:text.trim()})) : [])
-    .concat(providerChoices)
+    .concat(regionalChoices,providerChoices)
     .map(choice=>({...choice,text:choice.text.trim()}))
     .filter(choice=>{
       const key=wordingKey(choice.text);
