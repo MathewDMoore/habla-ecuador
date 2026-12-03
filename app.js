@@ -102,7 +102,7 @@ const phrases = [
   { en:"I was cleared to go back to work today with no limitations, but I convinced the doctor to give me another week to recover.", es:"Hoy me autorizaron a volver al trabajo sin restricciones, pero convencí al doctor de que me diera una semana más para recuperarme.", natural:"Hoy me dieron el alta para volver al trabajo sin restricciones, pero convencí al doctor de que me diera una semana más para recuperarme.", note:"Me dieron el alta is natural for medical clearance. Para recuperarme sounds more idiomatic than a literal translation of healing time.", register:"Medical/work · neutral Ecuador", keys:["hoy me dieron el alta","me autorizaron a volver al trabajo"] },
 ];
 
-const APP_VERSION = "0.27.57 · build 268";
+const APP_VERSION = "0.27.58 · build 269";
 
 const TRANSLATOR_LANGUAGES = {
   "en-US": {label:"U.S. English", family:"en", voice:"en-US"},
@@ -3308,6 +3308,43 @@ function reviewedMeaningTranslation(text,{source,target,purpose="everyday"}={}) 
   if(purpose==="academic" || languageFamily(source)!=="es" || languageFamily(target)!=="en")return null;
   const clean=String(text).normalize("NFD").replace(/\p{M}/gu,"").toLowerCase()
     .replace(/[.!?¡¿]/g,"").replace(/\s+/g," ").trim();
+  // Interpret bacán by the noun being described, not by copying an
+  // unrelated provider match. In ASALE the adjective "excellent" is recorded
+  // for Cuba/Ecuador/Peru/Chile; Bolivia separately has a "wealthy person"
+  // noun sense. The latter cannot describe how a concert went.
+  // This is a contextual translation, not evidence of Bolivian adjective usage.
+  const eventPraise=/^(el|la) (concierto|evento|festival|espectaculo|show|fiesta|pelicula) (estuvo|fue|esta|es) bacan$/.exec(clean);
+  const events={
+    concierto:{article:"el",english:"concert"},
+    evento:{article:"el",english:"event"},
+    festival:{article:"el",english:"festival"},
+    espectaculo:{article:"el",english:"show"},
+    show:{article:"el",english:"show"},
+    fiesta:{article:"la",english:"party"},
+    pelicula:{article:"la",english:"movie"}
+  };
+  if(eventPraise && events[eventPraise[2]].article===eventPraise[1]){
+    const event=events[eventPraise[2]].english;
+    const tense=/^(estuvo|fue)$/.test(eventPraise[3])?"was":"is";
+    const subject=`The ${event}`;
+    const adjective=target==="en-GB"?"brilliant":"awesome";
+    const evidence=typeof HablaRegionalVocabulary!=="undefined"
+      ? HablaRegionalVocabulary.find(item=>item.id==="v116-bacan-excellent") : null;
+    const primary=event==="concert"&&tense==="was"
+      ? (target==="en-GB"?evidence?.exampleUk:evidence?.exampleUs)||`${subject} ${tense} ${adjective}.`
+      : `${subject} ${tense} ${adjective}.`;
+    return {
+      text:primary,
+      literal:"bacán = excellent / great in this praise context; a separate Bolivian noun sense means a wealthy person.",
+      alternatives:[
+        {text:`${subject} ${tense} great.`,label:"Natural / Natural",note:"Neutral everyday praise in U.S. and U.K. English."},
+        {text:`${subject} ${tense} fantastic.`,label:"Enthusiastic / Entusiasta",note:"Stronger positive reaction, appropriate to an enjoyable event."},
+        {text:`${subject} ${tense} amazing.`,label:"Expressive / Expresivo",note:"A warmer, enthusiastic alternative."}
+      ],
+      note:"This sentence praises an event, so bacán means awesome/brilliant, not Bán and not a wealthy person. ASALE documents this adjective sense in Cuba, Ecuador, Peru and Chile; it records a different wealthy-person noun in Bolivia. This contextual translation is not a claim that the positive sense is independently attested throughout Bolivia. The original source text is preserved.",
+      url:evidence?.url||"https://www.asale.org/damer/bac%C3%A1n"
+    };
+  }
   // Example verified for its intended sense by the learner, NOT a dictionary
   // attribution for the individual phonetic words. Keep the original audible
   // approximation editable and never apply this to unrelated sentences.
@@ -7068,7 +7105,7 @@ function init() {
       HablaTutorial.bind({navigate:openView,launchQuery}));
   }
   const updateRegistration = "serviceWorker" in navigator
-    ? navigator.serviceWorker.register("sw.js?v=268", {updateViaCache:"none"}).catch(() => null)
+    ? navigator.serviceWorker.register("sw.js?v=269", {updateViaCache:"none"}).catch(() => null)
     : Promise.resolve(null);
   if(typeof HablaUpdates!=="undefined") HablaUpdates.start({version:APP_VERSION,registration:updateRegistration,isProtected:()=>Boolean(
     recognition || activeRecognitionButton || dictionaryPracticeSession || lessonStep > 1 || musicListening || musicCapturedText || musicPassages.length
