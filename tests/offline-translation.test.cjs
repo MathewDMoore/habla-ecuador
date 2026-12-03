@@ -67,6 +67,38 @@ async function main(){
   validationProbe=true;
   assert.equal((await send('validate')).result.directions,2,'both real worker validation routes run cache-only');
   assert.ok(remoteStates.every(value=>value===false));
+  // When an interrupted installation left an active model instance, a
+  // resumed install MUST reload it. Otherwise the worker can return success
+  // while required files for that direction are still absent.
+  const reloads=[],reloadMessages=[],reloadPending=new Map();
+  let reloadDisposals=0,reloadNetworkCalls=0,reloadId=0;
+  const reloadRuntime={env:{backends:{onnx:{wasm:{}}}},pipeline:async(task,id,options)=>{
+    reloads.push({id,local:options.local_files_only,remote:reloadRuntime.env.allowRemoteModels});
+    const engine=async()=>[{translation_text:'Locally translated.'}];
+    engine.tokenizer=async()=>({input_ids:{dims:[1,8]}});
+    engine.dispose=async()=>{reloadDisposals++;};
+    return engine;
+  }};
+  const reloadWorker=vm.createContext({console,Response,Blob,URL,
+    caches:{open:async()=>({match:async url=>String(url).endsWith('transformers.min.js')?new Response('mock script'):undefined})},
+    getRuntime:async()=>reloadRuntime,
+    self:{fetch:async()=>{reloadNetworkCalls++;throw new Error('Unexpected network request');},
+      postMessage:msg=>{reloadMessages.push(msg);reloadPending.get(msg.id)?.(msg);}}
+  });
+  vm.runInContext(fs.readFileSync('offline-worker.js','utf8').replace('await import(moduleURL)','await getRuntime()'),reloadWorker);
+  const reloadSend=(type,way,text)=>new Promise(resolve=>{
+    const request=++reloadId;reloadPending.set(request,resolve);
+    reloadWorker.self.onmessage({data:{id:request,type,way,text}});
+  });
+  assert.equal((await reloadSend('translate','en-ec','Hello')).result,'Locally translated.');
+  assert.equal((await reloadSend('install')).result,true);
+  assert.deepEqual(reloads.map(x=>x.local),[true,false,false],
+    'install reloads the already active direction instead of skipping its missing files');
+  assert.equal(reloadDisposals,2,'resumed installation discards stale model objects');
+  assert.equal(reloadRuntime.env.allowRemoteModels,false,'install closes remote model access');
+  assert.equal((await reloadWorker.self.fetch('https://huggingface.co/not-cached')).status,404);
+  assert.equal(reloadNetworkCalls,0,'no network fetch happens after install during local translation');
+
   // A full Cache Storage directory is not proof that model bytes work. A
   // failed real inference validation must offer a user-initiated repair that
   // replaces only offline assets, preserving private documents and app data.
