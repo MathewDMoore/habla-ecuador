@@ -51,6 +51,26 @@ try{for(const file of ['index.html','translator.html'])for(const width of [320,3
  assert.deepEqual(attested.alternatives,['Fucking idiot.','Cocksucker.','Dickhead.']);
  await page.waitForFunction(()=>document.querySelectorAll('#inline-alternatives-list .full-reader-alternative-card').length===3);
  assert.doesNotMatch(await page.locator('#inline-alternatives-list').textContent(),/No additional wording available/);
+ // Screenshot: Bolivian Spanish -> U.S./U.K. English must use the
+ // reviewed positive EVENT sense of bacán, and render alternatives in cards.
+ for(const [english,expected] of [['en-US','The concert was awesome.'],['en-GB','The concert was brilliant.']]){
+  const concert=await page.evaluate(async english=>{
+   sourceLanguage='es-BO';targetLanguage=english;syncLanguagePair();
+   document.querySelector('#translator-input').value='El concierto estuvo bacán';
+   await renderTranslation();
+   return {source:document.querySelector('#translator-input').value,
+    result:document.querySelector('#natural-result').textContent,
+    note:document.querySelector('#usage-note').textContent,
+    choices:translationWordingAlternatives().map(x=>x.text)};
+  },english);
+  assert.equal(concert.source,'El concierto estuvo bacán');
+  assert.equal(concert.result,expected);
+  assert.deepEqual(concert.choices,['The concert was great.','The concert was fantastic.','The concert was amazing.']);
+  assert.match(concert.note,/different wealthy-person noun in Bolivia/);
+  await page.waitForFunction(()=>document.querySelectorAll('#inline-alternatives-list .full-reader-alternative-card').length===3);
+  assert.match(await page.locator('#inline-alternatives-list').textContent(),/The concert was fantastic/);
+  assert.doesNotMatch(await page.locator('#inline-alternatives-list').textContent(),/No additional wording available/);
+ }
  // Screenshot comparison: preserve the user's phonetic spelling and show the
  // requested contextual interpretation, with real visible choices on mobile.
  for(const input of [
