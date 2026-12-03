@@ -76,12 +76,20 @@ async function main(){
  assert.deepEqual(Array.from(run('translationWordingAlternatives().map(x=>x.text)')),[
   'The result turned out brilliant.'
  ]);
+ assert.equal(requests.length,0,'source-attested Spanish examples need no API request');
+ // In reverse translation, the neutral wording stays primary. The reviewed
+ // Mexican expression is an optional choice, not a forced slang rewrite.
+ handler=async()=>ok('El resultado fue excelente.');
  run('sourceLanguage="en-US";targetLanguage="es-MX";direction="en-ec"');
  element('#translator-input').value='The result turned out awesome.';
  await run('renderTranslation()');
- assert.equal(element('#natural-result').textContent,'El resultado quedó chingón.');
+ assert.equal(element('#natural-result').textContent,'El resultado fue excelente.');
  assert.equal(element('#translator-input').value,'The result turned out awesome.');
- assert.equal(requests.length,0,'attested examples and their reverse meanings use local sources, not MyMemory');
+ assert.deepEqual(Array.from(run('translationWordingAlternatives().map(x=>x.text)')),[
+  'El resultado quedó chingón.'
+ ]);
+ assert.equal(requests.length,1,'neutral reverse translation follows the established provider route');
+ fresh();
  assert.equal(run('HablaSpanishContext.reviewedExample("Me puse el llucho para salir.",{source:"es-EC",target:"en-US"})'),null,
   'same word in another region has a different sense and cannot be auto-picked');
 
