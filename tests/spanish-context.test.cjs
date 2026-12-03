@@ -1,7 +1,37 @@
 const assert=require('node:assert/strict');
 const fs=require('node:fs');
 const path=require('node:path');
-const {analyse,refine,workSense,prepare,residue,slang,chooseSlangMeaning,dictionary,translateEnglishVulgarity,translateIndifferenceExpression,wordMeanings,figurativeExpression,documentedVulgarInsult}=require('../spanish-context.js');
+const {analyse,refine,workSense,prepare,residue,slang,chooseSlangMeaning,dictionary,translateEnglishVulgarity,translateIndifferenceExpression,wordMeanings,figurativeExpression,documentedVulgarInsult,reviewedExample}=require('../spanish-context.js');
+// The regional reference file already has reviewed example pairs. The
+// translator must reuse them only where the sense is source-attested.
+const guambra=reviewedExample('Ese guambra llegó temprano.',{source:'es-EC',target:'en-US'});
+assert.equal(guambra.text,'That kid arrived early.');
+assert.match(guambra.note,/southwestern Colombia|Ecuador/);
+assert.equal(guambra.exampleId,'v116-guambra');
+assert.equal(reviewedExample('Ese guambra llegó temprano.',{source:'es-BO',target:'en-US'}),null,
+ 'Ecuador/Colombia vocabulary must not be relabeled as Bolivian');
+assert.equal(reviewedExample('Ese guambra llegó temprano, ¡hola!',{source:'es-EC',target:'en-US'}),null,
+ 'never force a documented example into a longer unrelated sentence');
+assert.equal(reviewedExample('“Ese guambra llegó temprano.”',{source:'es-EC',target:'en-US'}),null,
+ 'quoted research or a line from a recording needs the surrounding context');
+assert.equal(reviewedExample('Ese guambra llegó temprano.',{source:'es-EC',target:'en-US',purpose:'academic'}),null);
+assert.equal(reviewedExample('That kid arrived early.',{source:'en-US',target:'es-EC'}).text,
+ 'Ese guambra llegó temprano.');
+assert.equal(reviewedExample('That kid arrived early.',{source:'en-US',target:'es-BO'}),null);
+const mexicanExample=reviewedExample('El resultado quedó chingón.',{source:'es-MX',target:'en-US'});
+assert.equal(mexicanExample.text,'The result turned out awesome.');
+assert.equal(mexicanExample.alternatives.length,1);
+assert.equal(mexicanExample.alternatives[0].text,'The result turned out brilliant.');
+assert.match(mexicanExample.alternatives[0].label,/U.K. English/);
+assert.equal(reviewedExample('El resultado quedó chingón.',{source:'es-BO',target:'en-US'}),null);
+assert.equal(reviewedExample('Me puse el llucho para salir.',{source:'es-BO',target:'en-US'}).text,
+ 'I put on the wool hat with earflaps before going out.');
+assert.equal(reviewedExample('Me puse el llucho para salir.',{source:'es-EC',target:'en-US'}),null,
+ 'Bolivian hat must not become Ecuadorian naked-person sense');
+const wealthy=reviewedExample('Ese bacán tiene varios negocios.',{source:'es-BO',target:'en-GB'});
+assert.equal(wealthy.text,'That wealthy person owns several businesses.');
+assert.equal(reviewedExample('El concierto estuvo bacán.',{source:'es-BO',target:'en-US'}),null,
+ 'Bolivian adjective is not dictionary-attested by the wealthy-person sense');
 // User-supplied screenshots: "Mamma huevos" is not literally "Mamma Eggs".
 for(const locale of ['es-EC','es-VE','es-DO']){
  for(const target of ['en-US','en-GB']){

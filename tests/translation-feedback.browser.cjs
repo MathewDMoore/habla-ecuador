@@ -18,6 +18,35 @@ try{for(const file of ['index.html','translator.html'])for(const width of [320,3
  });
  assert.equal(gratitude.result,'Thank you.','full-word translation on mobile '+file);
  assert.deepEqual(gratitude.alternatives,['Thanks!','I appreciate it.','Much appreciated.']);
+ // A second source-linked regional example must render through the generic
+ // evidence pipeline with a real British alternative, not a manual patch.
+ const evidence=await page.evaluate(async()=>{
+  sourceLanguage='es-MX';targetLanguage='en-US';syncLanguagePair();
+  document.querySelector('#translator-input').value='El resultado quedó chingón.';
+  await renderTranslation();
+  return {primary:document.querySelector('#natural-result').textContent,
+    source:document.querySelector('#translator-input').value,
+    evidence:document.querySelector('#usage-note').textContent,
+    alternatives:translationWordingAlternatives().map(x=>x.text)};
+ });
+ assert.equal(evidence.primary,'The result turned out awesome.');
+ assert.equal(evidence.source,'El resultado quedó chingón.');
+ assert.match(evidence.evidence,/dictionary-attested/);
+ assert.deepEqual(evidence.alternatives,['The result turned out brilliant.']);
+ // The cards render when the closed Alternatives drawer is opened.
+ await page.locator('#inline-translation-alternatives > summary').click();
+ await page.waitForTimeout(100);
+ const drawerDebug=await page.evaluate(()=>({
+  open:document.querySelector('#inline-translation-alternatives')?.open,
+  hidden:document.querySelector('#inline-translation-alternatives')?.hidden,
+  content:document.querySelector('#inline-alternatives-list')?.textContent,
+  cards:document.querySelectorAll('#inline-alternatives-list .full-reader-alternative-card').length,
+  source:document.querySelector('#translator-input')?.value,
+  value:document.querySelector('#natural-result')?.textContent
+ }));
+ assert.match(drawerDebug.content||'',/The result turned out brilliant/,JSON.stringify(drawerDebug));
+ assert.doesNotMatch(drawerDebug.content||'',/No additional wording available/);
+ await page.locator('#inline-translation-alternatives > summary').click();
  // User's phonetic transcription: offer probable slang without calling the spelling wrong.
  const vulgar=await page.evaluate(async()=>{
   sourceLanguage='es-EC';targetLanguage='en-US';syncLanguagePair();

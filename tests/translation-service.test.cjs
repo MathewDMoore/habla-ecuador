@@ -53,6 +53,48 @@ async function main(){
  }
  assert.equal(requests.length,0,'dictionary meanings work without a translation provider');
 
+ // Source-linked regional evidence is already in the dictionary. The
+ // translation route must use it without a second API or a one-off phrase rule.
+ for(const locale of ['es-EC','es-CO']){
+  run('sourceLanguage='+JSON.stringify(locale)+';targetLanguage="en-US";direction="ec-en";translationPurpose="everyday"');
+  element('#translator-input').value='Ese guambra llegó temprano.';
+  await run('renderTranslation()');
+  assert.equal(element('#natural-result').textContent,'That kid arrived early.');
+  assert.match(element('#translation-result .result-label').textContent,/source-linked regional example/);
+  assert.match(element('#usage-note').textContent,/dictionary-attested/);
+  assert.equal(run('lastCompletedTranslation.reviewedExampleId'),'v116-guambra');
+ }
+ run('sourceLanguage="es-BO";targetLanguage="en-US";direction="ec-en"');
+ element('#translator-input').value='Me puse el llucho para salir.';
+ await run('renderTranslation()');
+ assert.equal(element('#natural-result').textContent,'I put on the wool hat with earflaps before going out.');
+ assert.match(element('#usage-note').textContent,/Bolivia: an Andean wool hat/);
+ run('sourceLanguage="es-MX";targetLanguage="en-US";direction="ec-en"');
+ element('#translator-input').value='El resultado quedó chingón.';
+ await run('renderTranslation()');
+ assert.equal(element('#natural-result').textContent,'The result turned out awesome.');
+ assert.deepEqual(Array.from(run('translationWordingAlternatives().map(x=>x.text)')),[
+  'The result turned out brilliant.'
+ ]);
+ assert.equal(requests.length,0,'source-attested Spanish examples need no API request');
+ // In reverse translation, the neutral wording stays primary. The reviewed
+ // Mexican expression is an optional choice, not a forced slang rewrite.
+ handler=async()=>ok('El resultado fue excelente.');
+ run('sourceLanguage="en-US";targetLanguage="es-MX";direction="en-ec"');
+ element('#translator-input').value='The result turned out awesome.';
+ await run('renderTranslation()');
+ assert.equal(element('#natural-result').textContent,'El resultado fue excelente.');
+ assert.equal(element('#translator-input').value,'The result turned out awesome.');
+ assert.deepEqual(Array.from(run('translationWordingAlternatives().map(x=>x.text)')),[
+  'El resultado quedó chingón.'
+ ]);
+ assert.equal(requests.length,1,'neutral reverse translation follows the established provider route');
+ fresh();
+ assert.equal(run('HablaSpanishContext.reviewedExample("Me puse el llucho para salir.",{source:"es-EC",target:"en-US"})'),null,
+  'same word in another region has a different sense and cannot be auto-picked');
+
+
+
  // iPhone regression: the Bolivian setting must not produce
  // "The concert was Bán" from the already curated regional phrase example.
  for(const locale of ['es-BO','es-EC','es-PE','es-MX']){
@@ -456,6 +498,35 @@ async function main(){
  failure=false;const before=requests.length;
  assert.equal(await run('requestGeneralTranslation(partial,"ec-en")'),context.partial);
  assert.equal(requests.length,before+1,'retry reuses successful chunks and requests only failed remainder');
+ // Generic safeguard: a provider or offline engine must not convert
+ // a full ordinary phrase into texting shorthand such as "TY".
+ fresh();handler=async()=>ok('TY');
+ await assert.rejects(run('requestGeneralTranslation("Muchas gracias por todo.","ec-en",{source:"es-BO",target:"en-US",onDevice:false})'),
+  e=>e.code==='unreliable_response');
+ assert.equal(run('translationChunkCache.size'),0,'unreliable provider output must not be cached');
+ fresh();handler=async text=>({
+  ok:true,status:200,json:async()=>({responseStatus:200,
+    responseData:{translatedText:'Thank you for coming.'},
+    matches:[{segment:text,translation:'TY',match:1},
+      {segment:text,translation:'Thanks for coming.',match:1}]})
+ });
+ run('capturedAlternatives=[]');
+ assert.equal(await run('requestGeneralTranslation("Gracias por venir.","ec-en",{source:"es-BO",target:"en-US",onDevice:false,receiveAlternatives:x=>capturedAlternatives=x})'),
+  'Thank you for coming.');
+ assert.deepEqual(Array.from(run('capturedAlternatives')),['Thanks for coming.'],
+  'provider alternatives keep valid exact-source wording but exclude unrequested abbreviations');
+ assert.equal(run('unrequestedTextingShorthand("TY","TY",{way:"ec-en"})'),false,
+  'genuine shorthand source should not be misclassified');
+ assert.equal(run('unrequestedTextingShorthand("TY","Gracias",{way:"ec-en",purpose:"academic"})'),false,
+  'academic quotations must remain untouched');
+ fresh();
+ const previousOffline=context.HablaOffline;
+ context.HablaOffline={shouldUse:()=>true,translate:async()=> 'TY'};
+ await assert.rejects(run('requestGeneralTranslation("Muchas gracias por todo.","ec-en",{source:"es-BO",target:"en-US",onDevice:true})'),
+  e=>e.code==='unreliable_response');
+ context.HablaOffline=previousOffline;
+ assert.equal(requests.length,0,'offline quality check does not send text to the online service');
+
  fresh();handler=async()=>({ok:true,status:200,json:async()=>({responseStatus:200,quotaFinished:true,responseData:{translatedText:'MYMEMORY WARNING: YOU USED ALL AVAILABLE FREE TRANSLATIONS FOR TODAY.'}})});
  await assert.rejects(run('requestGeneralTranslation("prueba nueva","ec-en")'),e=>e.code==='quota');
  assert.equal(run('translationChunkCache.size'),0,'quota warnings never become cached drafts');

@@ -818,6 +818,50 @@ const HablaSpanishContext = (() => {
       indexSense(forms,gloss.split(' / '),{...entry,variety});
     }
   }
+  // Reuse the existing source-linked sentence examples instead of requiring
+  // every dictionary example to be copied into a translator-only phrase list.
+  // Only exact, unambiguous examples within an attested country are automatic;
+  // neither a related spelling nor an example from another region is proof.
+  function reviewedExample(text,{source='es-EC',target='en-US',purpose='everyday'}={}) {
+    if(purpose==='academic')return null;
+    const spanishToEnglish=source.startsWith('es-') && target.startsWith('en-');
+    const englishToSpanish=source.startsWith('en-') && target.startsWith('es-');
+    if(!spanishToEnglish&&!englishToSpanish)return null;
+    const region=spanishToEnglish ? source : target;
+    const sourceText=String(text||'').trim();
+    // Ignore only optional sentence-final punctuation and repeated spaces.
+    // Internal spelling, accents, word order and quotations stay significant.
+    const sentenceKey=value=>String(value||'').normalize('NFC').toLocaleLowerCase('es')
+      .replace(/[.!?¡¿]+$/u,'').replace(/\s+/gu,' ').trim();
+    const key=sentenceKey(sourceText);
+    if(!key)return null;
+    const matches=vocabularyBatch.filter(entry=>
+      entry.regionalSenseAttested===true && entry.regions?.includes(region) &&
+      entry.exampleEs && entry.exampleUs && entry.exampleUk &&
+      sentenceKey(spanishToEnglish ? entry.exampleEs
+        : source==='en-GB' ? entry.exampleUk : entry.exampleUs)===key);
+    // When more than one documented sense shares an example, do not guess.
+    if(matches.length!==1)return null;
+    const entry=matches[0];
+    const translated=spanishToEnglish
+      ? (target==='en-GB' ? entry.exampleUk : entry.exampleUs) : entry.exampleEs;
+    const counterpart=spanishToEnglish
+      ? (target==='en-GB' ? entry.exampleUs : entry.exampleUk) : '';
+    const alternatives=counterpart && sentenceKey(counterpart)!==sentenceKey(translated)
+      ? [{text:counterpart,
+          label:target==='en-GB'?'U.S. English example / Ejemplo de EE. UU.':'U.K. English example / Ejemplo británico',
+          note:'Editorial translation of the same documented regional sense. This is not proof that the varieties require different wording.',
+          url:entry.url}] : [];
+    return {
+      text:translated,
+      alternatives,
+      literal:'Exact regional dictionary example, not a general-purpose automatic paraphrase.',
+      note:[entry.scope,entry.note,
+        'The regional sense is dictionary-attested, but this example translation is editorial and awaits native-speaker review. The country setting must match the documented region.'].filter(Boolean).join(' '),
+      url:entry.url,term:entry.term,region,exampleId:entry.id
+    };
+  }
+
   function regionalMeanings(text,source,target) {
     const spanishSource=source.startsWith('es-');
     const region=spanishSource ? source : target;
@@ -853,7 +897,7 @@ const HablaSpanishContext = (() => {
       return JSON.parse(JSON.stringify(publicEntry));
     });
   }
-  return {gestureExpression,dictionaryMeanings,analyse,refine,workSense,prepare,residue,slang,chooseSlangMeaning,dictionary,translateEnglishVulgarity,translateIndifferenceExpression,wordMeanings,figurativeExpression,documentedVulgarInsult};
+  return {gestureExpression,dictionaryMeanings,reviewedExample,analyse,refine,workSense,prepare,residue,slang,chooseSlangMeaning,dictionary,translateEnglishVulgarity,translateIndifferenceExpression,wordMeanings,figurativeExpression,documentedVulgarInsult};
 })();
 if(typeof module!=='undefined' && module.exports)module.exports=HablaSpanishContext;
 

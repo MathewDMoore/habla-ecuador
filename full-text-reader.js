@@ -153,7 +153,7 @@ function refreshAlternatives(box=$("#full-reader-alternatives-list")){
    const cards=[...box.querySelectorAll(".full-reader-alternative-card")],expand=cards.some(card=>!card.open);
    cards.forEach(card=>card.open=expand);toggle.textContent=expand?"Collapse all / Contraer todas":"Expand all / Ampliar todas";
   });box.prepend(toggle);
- } else box.append(element("p",null,"","No additional wording available for this draft. / No hay variantes adicionales para este texto."));
+ } else box.append(element("p",null,"","No source-verified alternative wording for this draft yet. You can edit the translation or check Dictionary for regional senses. / Aún no hay alternativas verificadas para esta traducción. Puedes editarla o consultar el Diccionario regional."));
  } catch(error){box.replaceChildren(element("p",null,"","Alternatives could not load. Close and reopen to retry. / No se pudieron cargar las alternativas. Cierra y abre para reintentar."));console.warn("Alternative wording unavailable",error);}
 }
 
