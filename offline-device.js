@@ -53,7 +53,7 @@ const HablaOffline = (() => {
     const badge = document.querySelector("#translation-engine-badge");
     if (badge) badge.textContent = shouldUse() ? (ready ? "On device · validated" : supportProblem() ? "On-device unavailable" : validating ? "Validating offline pack" : "On-device pack needed") : navigator.onLine === false ? "Offline" : onlineConfirmed ? "Online service · confirmed" : "Connection detected · online preferred";
   }
-  const status = text => { const node = document.querySelector("#offline-status"); if (node) node.textContent = text; updateModeBadge(); };
+  const status = text => { const node = document.querySelector("#offline-status"); if (node) node.textContent = text; const button=document.querySelector("#offline-download"); if(repairNeeded && button && !button.disabled) button.textContent="Repair offline pack"; updateModeBadge(); };
   async function checkPack() {
     if (!globalThis.caches) return false;
     const runtime = await caches.open(RUNTIME_CACHE), models = await caches.open(MODEL_CACHE);
