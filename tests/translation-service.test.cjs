@@ -53,6 +53,40 @@ async function main(){
  }
  assert.equal(requests.length,0,'dictionary meanings work without a translation provider');
 
+ // Source-linked regional evidence is already in the dictionary. The
+ // translation route must use it without a second API or a one-off phrase rule.
+ for(const locale of ['es-EC','es-CO']){
+  run('sourceLanguage='+JSON.stringify(locale)+';targetLanguage="en-US";direction="ec-en";translationPurpose="everyday"');
+  element('#translator-input').value='Ese guambra llegó temprano.';
+  await run('renderTranslation()');
+  assert.equal(element('#natural-result').textContent,'That kid arrived early.');
+  assert.match(element('#translation-result .result-label').textContent,/source-linked regional example/);
+  assert.match(element('#usage-note').textContent,/dictionary-attested/);
+  assert.equal(run('lastCompletedTranslation.reviewedExampleId'),'v116-guambra');
+ }
+ run('sourceLanguage="es-BO";targetLanguage="en-US";direction="ec-en"');
+ element('#translator-input').value='Me puse el llucho para salir.';
+ await run('renderTranslation()');
+ assert.equal(element('#natural-result').textContent,'I put on the wool hat with earflaps before going out.');
+ assert.match(element('#usage-note').textContent,/Bolivia: an Andean wool hat/);
+ run('sourceLanguage="es-MX";targetLanguage="en-US";direction="ec-en"');
+ element('#translator-input').value='El resultado quedó chingón.';
+ await run('renderTranslation()');
+ assert.equal(element('#natural-result').textContent,'The result turned out awesome.');
+ assert.deepEqual(Array.from(run('translationWordingAlternatives().map(x=>x.text)')),[
+  'The result turned out brilliant.'
+ ]);
+ run('sourceLanguage="en-US";targetLanguage="es-MX";direction="en-ec"');
+ element('#translator-input').value='The result turned out awesome.';
+ await run('renderTranslation()');
+ assert.equal(element('#natural-result').textContent,'El resultado quedó chingón.');
+ assert.equal(element('#translator-input').value,'The result turned out awesome.');
+ assert.equal(requests.length,0,'attested examples and their reverse meanings use local sources, not MyMemory');
+ assert.equal(run('HablaSpanishContext.reviewedExample("Me puse el llucho para salir.",{source:"es-EC",target:"en-US"})'),null,
+  'same word in another region has a different sense and cannot be auto-picked');
+
+
+
  // iPhone regression: the Bolivian setting must not produce
  // "The concert was Bán" from the already curated regional phrase example.
  for(const locale of ['es-BO','es-EC','es-PE','es-MX']){
