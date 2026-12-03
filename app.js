@@ -3186,6 +3186,17 @@ function translationFailure(code, detail="", status=0) {
   return error;
 }
 
+// The free memory service sometimes returns a texting abbreviation for a
+// complete sentence. Do not silently present it as ordinary English, and do
+// not replace it with an invented meaning. Reviewed local translations are
+// resolved earlier and do not need this external service.
+function unrequestedTextingShorthand(draft,source,{way="ec-en",purpose="everyday"}={}) {
+  if(purpose==="academic"||way!=="ec-en")return false;
+  const shortcode=/^(?:ty|thx|thnx|tnx|tks|tysm)[.!?]*$/i;
+  return shortcode.test(String(draft||"").trim()) &&
+    !shortcode.test(String(source||"").trim());
+}
+
 function translationErrorMessage(error) {
   const messages = {
     research_limit:["This section is too long.", "Use at most 8,000 characters and 20 translation segments. Your source text is preserved."],
@@ -3198,6 +3209,7 @@ function translationErrorMessage(error) {
     offline_engine:["On-device translation could not finish.", "Your source text is preserved. Retry with a shorter section; reload if the device ran out of memory. No online service was used."],
     network:["The translation service could not be reached.", "The browser did not receive a response. This may be a connection or access problem; a daily quota has not been confirmed. Tap Retry translation when connected."],
     invalid_response:["The service returned an unreadable response.", "Tap Retry translation. Your source text is preserved."],
+    unreliable_response:["The free translation result looks unreliable.", "It returned texting shorthand in place of ordinary wording. Habla kept your source text and did not invent a replacement. Retry or consult the regional dictionary."],
     request_limit:["The service rejected a translation segment.", "Use a shorter section and retry. Your source text is preserved."],
     service:["The service rejected this translation.", "Retry later. Your source text is preserved."]
   };
@@ -3237,13 +3249,18 @@ async function requestTranslationChunk(text, way=direction, purpose=translationP
       if (!response.ok || status >= 400 || typeof output !== "string" || !output.trim()) throw translationFailure("service",detail,status);
       // Provider warnings must never become editable 'translations'.
       if (/^MYMEMORY WARNING/i.test(output.trim())) throw translationFailure("service",detail,status);
+      const wording=decodeTranslation(output);
+      if(unrequestedTextingShorthand(wording,text,{way,purpose}))
+        throw translationFailure("unreliable_response","Unrequested shorthand returned by the translation provider");
       if(typeof HablaOffline!=="undefined")HablaOffline.reportOnlineSuccess?.();
       return {
-        text:protectedText.restore(decodeTranslation(output)),
+        text:protectedText.restore(wording),
         alternatives:purpose !== "academic" && Array.isArray(payload.matches) ? payload.matches
           .filter(match => typeof match?.translation === "string" && typeof match.segment === "string"
              && normalize(match.segment) === normalize(text) && Number(match.match) >= 0.98)
-          .slice(0,12).map(match => decodeTranslation(match.translation)) : []
+          .slice(0,12).map(match => decodeTranslation(match.translation))
+          .filter(wording=>!unrequestedTextingShorthand(wording,text,{way,purpose}) &&
+             !/^MYMEMORY WARNING/i.test(wording.trim())) : []
       };
     } catch(error){if(typeof HablaOffline!=="undefined")HablaOffline.reportOnlineFailure?.();throw error;} finally { clearTimeout(timeout); }
   })();
@@ -4774,10 +4791,8 @@ function translationWordingAlternatives() {
     .filter(choice=>{
       const key=wordingKey(choice.text);
       // Do not resurface provider texting shortcuts as "alternatives" for normal prose.
-      const textingAbbreviation=/^(?:ty|thx|thnx|tnx|tks|tysm)[.!?]*$/i.test(choice.text);
-      const shorthandRequested=/^(?:ty|thx|thnx|tnx|tks|tysm)[.!?]*$/i.test(completed.source.trim());
       return key && !/^MYMEMORY WARNING/i.test(choice.text)
-        && !(languageFamily(targetLanguage)==="en" && textingAbbreviation && !shorthandRequested)
+        && !unrequestedTextingShorthand(choice.text,completed.source,{way:completed.way,purpose:translationPurpose})
         && !seen.has(key) && seen.add(key);
     }).slice(0,dictionaryChoices.length ? undefined : 5);
 }
