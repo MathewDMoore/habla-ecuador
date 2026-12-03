@@ -11,8 +11,11 @@ const HablaOffline = (() => {
   const FILES = ["config.json", "tokenizer.json", "tokenizer_config.json", "onnx/encoder_model_quantized.onnx", "onnx/decoder_model_merged_quantized.onnx"];
   let onlineConfirmed = false;
   let ready = false, enabled = false, worker, serial = 0, installing = null, validating = null, startup = null;
+  // A complete cache can still contain corrupted or incompatible model bytes.
+  // Never mark it valid from file presence alone, and never delete other app data.
+  let repairNeeded = false;
   // Match the cached app release instead of leaving the worker on an older build.
-  const workerVersion = document.currentScript?.src?.match(/\?[^#]*/)?.[0] || "?v=242";
+  const workerVersion = document.currentScript?.src?.match(/\?[^#]*/)?.[0] || "?v=272";
   const pending = new Map();
   const fail = (code, message) => Object.assign(new Error(message), {code});
   function supportProblem() {
@@ -58,6 +61,14 @@ const HablaOffline = (() => {
     const responses = await Promise.all([...RUNTIME.map(url => runtime.match(url)), ...urls.map(url => models.match(url))]);
     return responses.every(response => response?.ok);
   }
+  function restartWorker(message="Offline engine restarted before repair.") {
+    for (const request of pending.values()) {
+      clearTimeout(request.timer);
+      request.reject(fail("offline_engine",message));
+    }
+    pending.clear();
+    if(worker) {worker.terminate();worker=null;}
+  }
   function call(type, payload = {}) {
     if (!worker) {
       worker = new Worker("offline-worker.js" + workerVersion);
@@ -71,18 +82,19 @@ const HablaOffline = (() => {
         else request.resolve(data.result);
       };
       worker.onerror = () => {
-        for (const request of pending.values()) { clearTimeout(request.timer); request.reject(fail("offline_engine", "The on-device engine could not start.")); }
         ready = false;
-        pending.clear(); worker.terminate(); worker = null;
-        status("On-device engine stopped. Validate the pack again before translating. Your text was not sent online.");
+        repairNeeded = true;
+        restartWorker("The on-device engine could not start.");
+        status("On-device engine stopped. Tap Repair offline pack while connected. Your text was not sent online.");
       };
     }
     const id = ++serial;
     return new Promise((resolve, reject) => {
       const timer=setTimeout(()=> {
-        for (const request of pending.values()) {clearTimeout(request.timer);request.reject(fail("offline_engine","The on-device engine timed out. Your text is kept; retry or reload."));}
-        pending.clear();worker?.terminate();worker=null;ready=false;
-        status("On-device engine timed out. Validate the pack again; your text is kept and was not sent online.");
+        ready=false;
+        repairNeeded=true;
+        restartWorker("The on-device engine timed out. Your text is kept; retry after repairing.");
+        status("On-device engine timed out. Tap Repair offline pack while connected. Your text was not sent online.");
       },type === "install" ? 600000 : 180000);
       pending.set(id, {resolve, reject, timer});
       try {worker.postMessage({id, type, ...payload});}
@@ -96,9 +108,18 @@ const HablaOffline = (() => {
       status("Validating downloaded files, app cache and both translation directions… No user text is used.");
       if (!await checkPack()) throw new Error("The pack is incomplete. Connect and tap Download offline pack.");
       if (navigator.serviceWorker) await checkShell(controller || await controllingWorker());
-      const result=await call("validate");
-      if (result?.directions !== 2) throw new Error("Both translation directions could not be validated.");
+      // Broken model bytes can return HTTP 200 in Cache Storage. Treat only
+      // actual, cache-only inference in both directions as proof of readiness.
+      let result;
+      try {
+        result=await call("validate");
+        if (result?.directions !== 2) throw new Error("Both translation directions could not be validated.");
+      } catch(error) {
+        repairNeeded=true;
+        throw error;
+      }
       ready=true;
+      repairNeeded=false;
       status(navigator.serviceWorker ? "Offline pack validated in both directions. App and dictionary files are cached. Confirm offline reopening once in airplane mode." : "Offline pack validated in both directions. Translation works on this device while Habla is open. Reopening Habla may require a connection.");
     })().finally(()=> {validating=null;});
     updateModeBadge();
@@ -115,8 +136,21 @@ const HablaOffline = (() => {
       const problem=supportProblem();
       if (problem) throw new Error(problem);
       const controller=navigator.serviceWorker ? await controllingWorker() : null;
-      if (!await checkPack()) {
-        if (navigator.onLine === false) throw new Error("Connect to download the pack first.");
+      const complete=await checkPack();
+      // Explicit click only: if validation previously failed despite all
+      // expected files being present, replace ONLY Habla's model/runtime
+      // caches, never saved texts, drafts, other apps, or the app shell.
+      if(repairNeeded && complete) {
+        if(navigator.onLine===false)throw new Error("Connect before repairing the offline pack. Your text stays on this device.");
+        status("Repairing damaged offline model and engine caches. This downloads the pack again; no text is uploaded.");
+        restartWorker();
+        await caches.delete(MODEL_CACHE);
+        await caches.delete(RUNTIME_CACHE);
+      } else if(repairNeeded) {
+        restartWorker();
+      }
+      if (repairNeeded || !complete) {
+        if (navigator.onLine === false) throw new Error("Connect to download or repair the pack first.");
         const cache = await caches.open(RUNTIME_CACHE);
         for (const url of RUNTIME) {
           if ((await cache.match(url))?.ok) continue;
@@ -135,7 +169,12 @@ const HablaOffline = (() => {
       ready=false;
       status('Offline pack not ready. ' + (error.message || "Download interrupted; retry to continue."));
       return false;
-    } finally { button.disabled = false; button.textContent = supportProblem() ? "Check offline support" : ready ? "Validate offline pack" : "Download / validate offline pack"; }
+    } finally {
+      button.disabled=false;
+      button.textContent=supportProblem() ? "Check offline support"
+        : repairNeeded ? "Repair offline pack"
+        : ready ? "Validate offline pack" : "Download / validate offline pack";
+    }
   }
   async function prepare() {
     if (startup) await startup;
@@ -183,10 +222,18 @@ const HablaOffline = (() => {
       // A denied persistence request never discards the pack.
       try {await navigator.storage?.persist?.();} catch {}
       button.disabled=true;
-      try {await validate();} catch(error){status(`Downloaded pack retained, but the engine could not start. ${error.message}`);}
-      finally {button.disabled=false;}
+      try {await validate();}
+      catch(error){
+        status(repairNeeded
+          ? `Downloaded files are present, but validation failed. Tap Repair offline pack while connected to replace only the offline model and engine files. ${error.message}`
+          : `App files or offline pack are not ready. ${error.message}`);
+      }
+      finally {
+        button.disabled=false;
+        button.textContent=repairNeeded ? "Repair offline pack" : ready ? "Validate offline pack" : "Download / validate offline pack";
+      }
     } else if (enabled) status("On-device mode requested, but the pack is incomplete. Download and validate it first. Your text will not be sent online in this mode.");
   }
-  return {reportOnlineSuccess(){onlineConfirmed=true;updateModeBadge();}, reportOnlineFailure(){onlineConfirmed=false;updateModeBadge();}, get busy(){return installing || Boolean(validating) || pending.size > 0;}, get ready(){return ready;}, canPrepare:()=>!supportProblem(), prepare, bind, shouldUse, translate, checkPack, RUNTIME, RUNTIME_CACHE, MODEL_CACHE, MODELS, FILES};
+  return {reportOnlineSuccess(){onlineConfirmed=true;updateModeBadge();}, reportOnlineFailure(){onlineConfirmed=false;updateModeBadge();}, get busy(){return installing || Boolean(validating) || pending.size > 0;}, get ready(){return ready;}, get repairNeeded(){return repairNeeded;}, canPrepare:()=>!supportProblem(), prepare, bind, shouldUse, translate, checkPack, RUNTIME, RUNTIME_CACHE, MODEL_CACHE, MODELS, FILES};
 })();
 
