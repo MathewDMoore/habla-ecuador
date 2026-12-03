@@ -203,6 +203,37 @@ async function main(){
   assert.equal(await repairRun('HablaOffline.translate("Sensitive content","ec-en")'),'Local translation only.');
   assert.equal(repairFetches.length,13,'user text does not trigger any fetch');
 
+  // Interrupted public-file downloads resume from the first missing asset.
+  // A transient network failure must never clear previously saved models or
+  // the user's offline-only preference and private drafts.
+  const spec=Object.values(repairRun('HablaOffline.MODELS'))[0];
+  const partialFiles=repairRun('HablaOffline.FILES.slice(0,2)').map(file=>
+    `https://huggingface.co/${spec.id}/resolve/${spec.revision}/${file}`);
+  const modelItems=repairCaches.get('habla-ecuador-offline-models-v1');
+  for(const url of partialFiles)modelItems.delete(url);
+  const cacheDeletionsBefore=deletedCaches.length;
+  let failSecond=true;
+  const partialDownloads=[];
+  repairCtx.fetch=async url=>{
+    partialDownloads.push(url);
+    if(failSecond&&url===partialFiles[1])throw new Error('Simulated network interruption');
+    return {ok:true};
+  };
+  assert.equal(await repairNode('#offline-download').events.click(),false);
+  assert.equal(repairRun('HablaOffline.ready'),false);
+  assert.equal(modelItems.has(partialFiles[0]),true,'first downloaded file remains cached');
+  assert.equal(modelItems.has(partialFiles[1]),false,'failed file is not marked cached');
+  assert.equal(deletedCaches.length,cacheDeletionsBefore,'network interruption never deletes completed assets');
+  assert.equal(repairStorage.get('saved-paper'),'PRIVATE USER DRAFT');
+  assert.equal(repairRun('HablaOffline.shouldUse()'),true,'offline privacy selection persists');
+  failSecond=false;
+  assert.equal(await repairNode('#offline-download').events.click(),true);
+  assert.deepEqual(partialDownloads,[partialFiles[0],partialFiles[1],partialFiles[1]],
+    'the retry fetches only the missing file, not everything again');
+  assert.equal(repairRun('HablaOffline.ready'),true);
+  assert.equal(deletedCaches.length,cacheDeletionsBefore);
+
+
   // A stale service-worker shell must not be certified ready just because
   // its *older* cached asset list is complete. Do not delete any documents.
   let shellCache='habla-ecuador-v273';
