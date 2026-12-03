@@ -45,12 +45,24 @@ async function main(){
   try{await page.waitForFunction(()=>document.querySelector('#offline-status').textContent.includes('validated in both directions')||document.querySelector('#offline-status').textContent.startsWith('Offline pack not ready.'),{},{timeout:600000});}finally{clearInterval(report);}
   const status=await page.locator('#offline-status').textContent();console.log(status);assert.match(status,/validated in both directions/);
   await context.setOffline(true);
-  const translateCached=()=>page.evaluate(async()=>({
-    es:await HablaOffline.translate('The water is cold.','en-ec'),
-    en:await HablaOffline.translate('El agua está fría.','ec-en'),
-    data:await fetch('data/vocabulary.json').then(r=>r.ok),
-    shell:document.querySelector('[data-app-version]').textContent
-  }));
+  const translateCached=async()=>{
+    const checks=await page.evaluate(async()=>{
+      const safely=async work=>{
+        try{return {ok:true,value:await work()};}
+        catch(error){return {ok:false,error:String(error?.message||error)};}
+      };
+      return {
+        es:await safely(()=>HablaOffline.translate('The water is cold.','en-ec')),
+        en:await safely(()=>HablaOffline.translate('El agua está fría.','ec-en')),
+        data:await safely(()=>fetch('data/vocabulary.json').then(r=>r.ok)),
+        shell:document.querySelector('[data-app-version]').textContent
+      };
+    });
+    console.log(JSON.stringify({browser:browserKind,offlineAssetProbes:checks}));
+    for(const key of ['es','en','data'])
+      if(!checks[key].ok)throw Error('Offline '+key+' check failed: '+checks[key].error);
+    return {es:checks.es.value,en:checks.en.value,data:checks.data.value,shell:checks.shell};
+  };
   const results=await translateCached();
   const assertRealResults=value=>{
     assert.match(value.es.toLowerCase(),/agua/);
