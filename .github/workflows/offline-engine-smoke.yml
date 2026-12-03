@@ -1,0 +1,29 @@
+name: Offline model real-engine smoke
+on:
+  pull_request:
+    paths:
+      - 'offline-device.js'
+      - 'offline-worker.js'
+      - 'tests/offline-browser.integration.cjs'
+      - 'tests/offline-translation.test.cjs'
+      - '.github/workflows/offline-engine-smoke.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  real-offline-model:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-node@v6
+        with:
+          node-version: '24'
+      - run: node tests/offline-translation.test.cjs && node tests/offline-readiness.test.cjs && node tests/offline-retention.test.cjs
+      - run: npm install --prefix "$RUNNER_TEMP/habla-offline-smoke" --no-package-lock --no-save playwright@1.62.1
+      - run: node "$RUNNER_TEMP/habla-offline-smoke/node_modules/playwright/cli.js" install --with-deps --only-shell chromium
+      - name: Download only public pack; validate offline inference without personal data
+        run: node tests/offline-browser.integration.cjs
+        env:
+          HABLA_CURL_NETWORK: 'yes'
+          HABLA_PLAYWRIGHT_MODULE: ${{ runner.temp }}/habla-offline-smoke/node_modules/playwright
