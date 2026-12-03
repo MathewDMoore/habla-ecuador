@@ -28,7 +28,7 @@ jobs:
           HABLA_CURL_NETWORK: 'yes'
           HABLA_OFFLINE_BROWSER: chromium
           HABLA_PLAYWRIGHT_MODULE: ${{ runner.temp }}/habla-offline-smoke/node_modules/playwright
-      - name: Real Safari-engine WebKit inference; offline reboot and privacy check
+      - name: Real WebKit inference while offline; report cold-reopen result separately
         run: node tests/offline-browser.integration.cjs
         env:
           HABLA_CURL_NETWORK: 'yes'
