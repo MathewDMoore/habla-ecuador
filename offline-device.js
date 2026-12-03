@@ -136,8 +136,18 @@ const HablaOffline = (() => {
         if (!request) return;
         pending.delete(data.id);
         clearTimeout(request.timer);
-        if (data.error) request.reject(fail("offline_engine", data.error));
-        else request.resolve(data.result);
+        if (data.error) {
+          request.reject(fail("offline_engine", data.error));
+          // A model may be evicted or break *after* earlier validation.
+          // Recoverable input errors must NOT erase a healthy model cache.
+          // A real model-load failure requires explicit user-initiated repair.
+          if (request.type==="translate" && data.errorCode==="offline_model_load") {
+            ready=false;
+            repairNeeded=true;
+            restartWorker("The offline model could not load; your text is preserved.");
+            status("Offline model failed to load. Tap Repair offline pack while connected. Your text was not sent online.");
+          }
+        } else request.resolve(data.result);
       };
       worker.onerror = () => {
         ready = false;
@@ -154,7 +164,7 @@ const HablaOffline = (() => {
         restartWorker("The on-device engine timed out. Your text is kept; retry after repairing.");
         status("On-device engine timed out. Tap Repair offline pack while connected. Your text was not sent online.");
       },type === "install" ? 900000 : type === "validate" ? 600000 : 180000);
-      pending.set(id, {resolve, reject, timer});
+      pending.set(id, {resolve, reject, timer, type});
       try {worker.postMessage({id, type, ...payload});}
       catch(error){clearTimeout(timer);pending.delete(id);reject(fail("offline_engine",error.message));}
     });
@@ -241,7 +251,12 @@ const HablaOffline = (() => {
     if (startup) await startup;
     return ready || await install();
   }
-  function shouldUse() { return enabled || (ready && navigator.onLine === false); }
+  function shouldUse() {
+    // Never attempt remote translation when the browser reports offline,
+    // even if local files are missing. The caller receives offline_pack
+    // rather than a deceptive remote-service request.
+    return enabled || navigator.onLine === false;
+  }
   async function translate(text, way) {
     try {
       if (startup) await startup;

@@ -91,7 +91,14 @@ async function handle(message) {
     return {directions:2};
   }
   if (message.type !== "translate") throw new Error("Unknown offline request.");
-  const engine = await load(message.way);
+  let engine;
+  try { engine = await load(message.way); }
+  catch(error) {
+    // Distinguish a broken/evicted model from invalid user input.
+    const fault=new Error("The cached offline model could not load. " + (error?.message||""));
+    fault.code="offline_model_load";
+    throw fault;
+  }
   const tokens = await engine.tokenizer(message.text);
   if (tokens.input_ids.dims.at(-1) > 500) throw new Error("This segment is too long for the offline model. Shorten the section and retry.");
   const output = await engine(message.text, {max_new_tokens:512, num_beams:1});
@@ -104,6 +111,10 @@ async function handle(message) {
 self.onmessage = ({data}) => {
   queue = queue.then(async () => {
     try { self.postMessage({id:data.id, result:await handle(data)}); }
-    catch (error) { self.postMessage({id:data.id, error:error.message || "On-device translation failed."}); }
+    catch (error) { self.postMessage({
+      id:data.id,
+      error:error.message || "On-device translation failed.",
+      errorCode:error.code || null
+    }); }
   });
 };

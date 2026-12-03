@@ -159,7 +159,7 @@ async function main(){
     if(!repairNodes.has(key))repairNodes.set(key,{checked:false,textContent:'',disabled:false,events:{},addEventListener(type,fn){this.events[type]=fn;}});
     return repairNodes.get(key);
   };
-  let failValidation=true,repairs=0;
+  let failValidation=true,failInput=false,failModelLoad=false,repairs=0;
   class FakeWorker {
     constructor(url){this.url=url;this.terminated=false;repairWorkers.push(this);}
     terminate(){this.terminated=true;}
@@ -179,7 +179,10 @@ async function main(){
         }
         return answer({result:true});
       }
-      if(data.type==='translate')return answer({result:'Local translation only.'});
+      if(data.type==='translate')return answer(failModelLoad
+        ? {error:'Cached model missing after validation',errorCode:'offline_model_load'}
+        : failInput ? {error:'This segment is too long for the offline model.',errorCode:null}
+        : {result:'Local translation only.'});
       return answer({error:'Unknown operation'});
     }
   }
@@ -310,6 +313,40 @@ async function main(){
   shellCache='habla-ecuador-v275';
   assert.equal(await repairNode('#offline-download').events.click(),true);
   assert.equal(repairRun('HablaOffline.ready'),true,'matching app shell and both directions can validate');
+  assert.equal(repairStorage.get('saved-paper'),'PRIVATE USER DRAFT');
+  // A user-input length error is not broken model storage: do NOT delete,
+  // restart or offer to repair a healthy pack.
+  const priorWorker=repairWorkers.at(-1), priorDeletes=deletedCaches.length;
+  failInput=true;
+  await assert.rejects(repairRun('HablaOffline.translate("long passage","ec-en")'),e=>
+    e.code==='offline_engine' && /too long/.test(e.message));
+  assert.equal(repairRun('HablaOffline.ready'),true);
+  assert.equal(repairRun('HablaOffline.repairNeeded'),false);
+  assert.equal(priorWorker.terminated,false);
+  assert.equal(deletedCaches.length,priorDeletes);
+  failInput=false;
+  // Model bytes may disappear after successful validation (storage eviction).
+  // Failed model loading must offer explicit repair, with no online fallback
+  // and no automatic cache deletion or private-draft loss.
+  failModelLoad=true;
+  await assert.rejects(repairRun('HablaOffline.translate("Private sentence","ec-en")'),e=>
+    e.code==='offline_engine' && /Cached model missing/.test(e.message));
+  assert.equal(repairRun('HablaOffline.ready'),false);
+  assert.equal(repairRun('HablaOffline.repairNeeded'),true);
+  assert.equal(repairNode('#offline-download').textContent,'Repair offline pack');
+  assert.equal(priorWorker.terminated,true);
+  assert.equal(deletedCaches.length,priorDeletes);
+  assert.equal(repairStorage.get('saved-paper'),'PRIVATE USER DRAFT');
+  assert.equal(repairRun('HablaOffline.shouldUse()'),true);
+  assert.equal(repairFetches.length,13,'model failure cannot silently make a remote request');
+  // Even if a user previously preferred online translation, a browser that
+  // reports offline must use the offline path and fail locally if unavailable.
+  repairNode('#offline-use').checked=false;
+  repairNode('#offline-use').events.change();
+  repairCtx.navigator.onLine=false;
+  assert.equal(repairRun('HablaOffline.shouldUse()'),true);
+  await assert.rejects(repairRun('HablaOffline.translate("My private phrase","ec-en")'),e=>e.code==='offline_engine'||e.code==='offline_pack');
+  assert.equal(repairFetches.length,13);
   assert.equal(repairStorage.get('saved-paper'),'PRIVATE USER DRAFT');
 
   console.log('Offline checks passed: current shell validation, partial-cache repair, pinned-download guard, privacy, complete pack validation, both directions and upgrade retention.');
