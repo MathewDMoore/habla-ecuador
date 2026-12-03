@@ -173,16 +173,18 @@ const HablaOffline = (() => {
       // Explicit click only: if validation previously failed despite all
       // expected files being present, replace ONLY Habla's model/runtime
       // caches, never saved texts, drafts, other apps, or the app shell.
-      if(repairNeeded) {
-        // Validation failed, so even a partially present cache can contain bad
-        // bytes. A user-initiated repair replaces only model/runtime caches.
+      const replacing=repairNeeded;
+      if(replacing) {
+        // Clear damaged public files only once. If the replacement download
+        // is interrupted, its new intact files survive the next retry.
         if(navigator.onLine===false)throw new Error("Connect before repairing the offline pack. Your text stays on this device.");
         status("Repairing damaged offline model and engine caches. This downloads the pack again; no text is uploaded.");
         restartWorker();
         await caches.delete(MODEL_CACHE);
         await caches.delete(RUNTIME_CACHE);
+        repairNeeded=false;
       }
-      if (repairNeeded || !complete) {
+      if (replacing || !complete) {
         if (navigator.onLine === false) throw new Error("Connect to download or repair the pack first.");
         await stageAssets(RUNTIME_CACHE,RUNTIME,"offline engine");
         await stageAssets(MODEL_CACHE,modelFiles(),"Spanish/English model");
