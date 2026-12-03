@@ -59,6 +59,20 @@ async function main(){
   assert.equal((await worker.self.fetch('https://huggingface.co/missing')).status,404,'optional missing files cannot trigger HTTP');
   assert.equal((await worker.self.fetch('/models/local-path')).status,404,'local path probes cannot trigger HTTP');
   assert.equal((await worker.self.fetch('https://huggingface.co/cached')).ok,true);
+  const modelPrefix=vm.runInContext('MODELS["ec-en"]',worker);
+  const approvedUrl=`https://huggingface.co/${modelPrefix.id}/resolve/${modelPrefix.revision}/onnx/encoder_model_quantized.onnx`;
+  assert.equal(vm.runInContext('permittedModelDownload('+JSON.stringify(approvedUrl)+')',worker),true,
+    'only pinned, public model files are allowed while installing');
+  for(const url of [
+   'https://api.mymemory.translated.net/get?q=PRIVATE',
+   'https://evil.example/collect?draft=PRIVATE',
+   approvedUrl+'?q=PRIVATE',
+   'https://huggingface.co/Xenova/opus-mt-es-en/resolve/main/config.json',
+   'https://huggingface.co/Xenova/opus-mt-es-en/resolve/'+modelPrefix.revision+'/../secret'
+  ]){
+   assert.equal(vm.runInContext('permittedModelDownload('+JSON.stringify(url)+')',worker),false,
+    'model install never permits a non-pinned URL: '+url);
+  }
   assert.equal(await runtime.env.customCache.match('/models/local-path'),undefined,'local-path miss must not mask the real remote-key cache hit');
   assert.equal(runtime.env.backends.onnx.wasm.numThreads,1);
   assert.ok((await send('translate','invalid','bad')).error);
@@ -140,7 +154,7 @@ async function main(){
   }
   const repairCtx=vm.createContext({
     console,Promise,setTimeout,clearTimeout,WebAssembly,Worker:FakeWorker,
-    document:{currentScript:{src:'offline-device.js?v=272'},querySelector:repairNode},
+    document:{currentScript:{src:'offline-device.js?v=273'},querySelector:repairNode},
     navigator:{onLine:true,storage:{persist:async()=>true}},
     localStorage:{getItem:key=>repairStorage.get(key),setItem:(key,value)=>repairStorage.set(key,value)},
     caches:{open:openRepairCache,delete:async name=>{deletedCaches.push(name);return repairCaches.delete(name);}},
@@ -166,6 +180,13 @@ async function main(){
   assert.equal(deletedCaches.length,0,'never destroy a damaged but recoverable pack while offline');
   assert.equal(repairFetches.length,0,'never reach online service in offline-only mode');
   assert.equal(repairRun('HablaOffline.repairNeeded'),true);
+  // The cache need not be complete to contain corrupt model bytes.
+  // A user-requested repair must still replace ONLY the two offline caches.
+  const damagedFile=repairRun('HablaOffline.FILES.at(-1)');
+  const damagedSpec=repairRun('HablaOffline.MODELS["ec-en"]');
+  const damagedUrl=`https://huggingface.co/${damagedSpec.id}/resolve/${damagedSpec.revision}/${damagedFile}`;
+  repairCaches.get('habla-ecuador-offline-models-v1').set(damagedUrl,{ok:false});
+  assert.equal(await repairRun('HablaOffline.checkPack()'),false);
   repairCtx.navigator.onLine=true;
   failValidation=false;
   await repairNode('#offline-download').events.click();
@@ -173,7 +194,7 @@ async function main(){
   assert.equal(repairFetches.length,repairRun('HablaOffline.RUNTIME.length'),'only public runtime assets are fetched');
   assert.ok(repairFetches.every(url=>url.startsWith('https://cdn.jsdelivr.net/')));
   assert.equal(repairWorkers[0].terminated,true,'the previous worker must not retain the damaged model');
-  assert.equal(repairWorkers.at(-1).url,'offline-worker.js?v=272');
+  assert.equal(repairWorkers.at(-1).url,'offline-worker.js?v=273');
   assert.equal(repairs,1,'model installation runs after the repair');
   assert.equal(repairRun('HablaOffline.ready'),true);
   assert.equal(repairRun('HablaOffline.repairNeeded'),false);
@@ -182,6 +203,35 @@ async function main(){
   assert.equal(await repairRun('HablaOffline.translate("Sensitive content","ec-en")'),'Local translation only.');
   assert.equal(repairFetches.length,3,'user text does not trigger any fetch');
 
-  console.log('Offline checks passed: complete pack validation, failed download rejection, private local routing, full paragraphs, no silent online fallback, runtime offline cache and upgrade retention.');
+  // A stale service-worker shell must not be certified ready just because
+  // its *older* cached asset list is complete. Do not delete any documents.
+  let shellCache='habla-ecuador-v272';
+  class FakeChannel {
+    constructor(){
+      this.port1={onmessage:null,close(){}};
+      this.port2={deliver:data=>this.port1.onmessage?.({data})};
+    }
+  }
+  repairCtx.MessageChannel=FakeChannel;
+  repairCtx.navigator.serviceWorker={
+    ready:Promise.resolve(),
+    controller:{postMessage:(data,ports)=>{
+      assert.equal(data.type,'OFFLINE_SHELL_STATUS');
+      ports[0].deliver({ready:true,cache:shellCache});
+    }},
+    addEventListener(){},removeEventListener(){}
+  };
+  const originalCacheCount=deletedCaches.length;
+  assert.equal(await repairNode('#offline-download').events.click(),false,
+    'old app shell cannot validate current model pack');
+  assert.equal(repairRun('HablaOffline.ready'),false);
+  assert.match(repairNode('#offline-status').textContent,/needs habla-ecuador-v273/);
+  assert.equal(deletedCaches.length,originalCacheCount,'stale app shell does not delete model caches or drafts');
+  shellCache='habla-ecuador-v273';
+  assert.equal(await repairNode('#offline-download').events.click(),true);
+  assert.equal(repairRun('HablaOffline.ready'),true,'matching app shell and both directions can validate');
+  assert.equal(repairStorage.get('saved-paper'),'PRIVATE USER DRAFT');
+
+  console.log('Offline checks passed: current shell validation, partial-cache repair, pinned-download guard, privacy, complete pack validation, both directions and upgrade retention.');
 }
 main().catch(e=>{console.error(e);process.exitCode=1;});
