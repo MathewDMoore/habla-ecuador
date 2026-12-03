@@ -209,7 +209,7 @@ async function main(){
   class FakeChannel {
     constructor(){
       this.port1={onmessage:null,close(){}};
-      this.port2={deliver:data=>this.port1.onmessage?.({data})};
+      this.port2={deliver:data=>this.port1.onmessage?.({data}),close(){}};
     }
   }
   repairCtx.MessageChannel=FakeChannel;
