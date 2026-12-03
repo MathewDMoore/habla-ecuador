@@ -33,8 +33,11 @@ try{for(const file of ['index.html','translator.html'])for(const width of [320,3
  assert.equal(evidence.source,'El resultado quedó chingón.');
  assert.match(evidence.evidence,/dictionary-attested/);
  assert.deepEqual(evidence.alternatives,['The result turned out brilliant.']);
+ // The cards render when the closed Alternatives drawer is opened.
+ await page.locator('#inline-translation-alternatives > summary').click();
  await page.waitForFunction(()=>document.querySelector('#inline-alternatives-list')?.textContent.includes('The result turned out brilliant.'));
  assert.doesNotMatch(await page.locator('#inline-alternatives-list').textContent(),/No additional wording available/);
+ await page.locator('#inline-translation-alternatives > summary').click();
  // User's phonetic transcription: offer probable slang without calling the spelling wrong.
  const vulgar=await page.evaluate(async()=>{
   sourceLanguage='es-EC';targetLanguage='en-US';syncLanguagePair();
