@@ -102,7 +102,7 @@ const phrases = [
   { en:"I was cleared to go back to work today with no limitations, but I convinced the doctor to give me another week to recover.", es:"Hoy me autorizaron a volver al trabajo sin restricciones, pero convencí al doctor de que me diera una semana más para recuperarme.", natural:"Hoy me dieron el alta para volver al trabajo sin restricciones, pero convencí al doctor de que me diera una semana más para recuperarme.", note:"Me dieron el alta is natural for medical clearance. Para recuperarme sounds more idiomatic than a literal translation of healing time.", register:"Medical/work · neutral Ecuador", keys:["hoy me dieron el alta","me autorizaron a volver al trabajo"] },
 ];
 
-const APP_VERSION = "0.27.59 · build 270";
+const APP_VERSION = "0.27.60 · build 271";
 
 const TRANSLATOR_LANGUAGES = {
   "en-US": {label:"U.S. English", family:"en", voice:"en-US"},
@@ -3387,6 +3387,12 @@ async function requestGeneralTranslation(text, way=direction, {purpose=translati
     if (!isCurrent()) throw translationFailure("superseded");
     return reviewedMeaning.text;
   }
+  const reviewedExample = typeof HablaSpanishContext!=="undefined"
+    ? HablaSpanishContext.reviewedExample(text,{source,target,purpose}) : null;
+  if (reviewedExample) {
+    if (!isCurrent()) throw translationFailure("superseded");
+    return reviewedExample.text;
+  }
   const reviewedCourtesy = reviewedCourtesyTranslation(text,{source,target,purpose});
   if (reviewedCourtesy !== null) {
     if (!isCurrent()) throw translationFailure("superseded");
@@ -4168,6 +4174,24 @@ async function renderTranslation({allowImported=false, allowMusic=false}={}) {
       link.textContent=" Source / Fuente";
       $("#usage-note").append(link);
     }
+    return;
+  }
+  const reviewedExample = !autoMusic && translationPurpose !== "academic"
+    ? HablaSpanishContext.reviewedExample(sourceText,requestContext) : null;
+  if(reviewedExample){
+    if(!current())return;
+    result.hidden=false;missing.hidden=true;
+    $("#translation-result .result-label").textContent=`${languageLabel(targetLanguage)} · source-linked regional example`;
+    setEditableTranslation(sourceText,reviewedExample.text,{
+      reviewedAlternatives:reviewedExample.alternatives,
+      reviewedExampleId:reviewedExample.exampleId
+    });
+    $("#literal-result").textContent=reviewedExample.literal;
+    $("#usage-note").textContent=reviewedExample.note;
+    const sourceLink=document.createElement("a");
+    sourceLink.href=reviewedExample.url;sourceLink.target="_blank";sourceLink.rel="noopener noreferrer";
+    sourceLink.textContent=" Dictionary source / Fuente";
+    $("#usage-note").append(sourceLink);
     return;
   }
   const reviewedInsult = !autoMusic && translationPurpose !== "academic"
@@ -7105,7 +7129,7 @@ function init() {
       HablaTutorial.bind({navigate:openView,launchQuery}));
   }
   const updateRegistration = "serviceWorker" in navigator
-    ? navigator.serviceWorker.register("sw.js?v=270", {updateViaCache:"none"}).catch(() => null)
+    ? navigator.serviceWorker.register("sw.js?v=271", {updateViaCache:"none"}).catch(() => null)
     : Promise.resolve(null);
   if(typeof HablaUpdates!=="undefined") HablaUpdates.start({version:APP_VERSION,registration:updateRegistration,isProtected:()=>Boolean(
     recognition || activeRecognitionButton || dictionaryPracticeSession || lessonStep > 1 || musicListening || musicCapturedText || musicPassages.length
