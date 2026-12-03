@@ -15,7 +15,7 @@ const HablaOffline = (() => {
   // Never mark it valid from file presence alone, and never delete other app data.
   let repairNeeded = false;
   // Match the cached app release instead of leaving the worker on an older build.
-  const workerVersion = document.currentScript?.src?.match(/\?[^#]*/)?.[0] || "?v=273";
+  const workerVersion = document.currentScript?.src?.match(/\?[^#]*/)?.[0] || "?v=274";
   const releaseBuild = /(?:\?|&)v=(\d+)/.exec(workerVersion)?.[1] || "273";
   const expectedShellCache = `habla-ecuador-v${releaseBuild}`;
   const pending = new Map();
@@ -62,12 +62,36 @@ const HablaOffline = (() => {
     if (badge) badge.textContent = shouldUse() ? (ready ? "On device · validated" : supportProblem() ? "On-device unavailable" : validating ? "Validating offline pack" : "On-device pack needed") : navigator.onLine === false ? "Offline" : onlineConfirmed ? "Online service · confirmed" : "Connection detected · online preferred";
   }
   const status = text => { const node = document.querySelector("#offline-status"); if (node) node.textContent = text; const button=document.querySelector("#offline-download"); if(repairNeeded && button && !button.disabled) button.textContent="Repair offline pack"; updateModeBadge(); };
+  // The model pack contains public, version-pinned files only, not user text.
+  const modelFiles=()=>Object.values(MODELS).flatMap(model =>
+    FILES.map(file=>`https://huggingface.co/${model.id}/resolve/${model.revision}/${file}`));
   async function checkPack() {
     if (!globalThis.caches) return false;
     const runtime = await caches.open(RUNTIME_CACHE), models = await caches.open(MODEL_CACHE);
-    const urls = Object.values(MODELS).flatMap(model => FILES.map(file => `https://huggingface.co/${model.id}/resolve/${model.revision}/${file}`));
-    const responses = await Promise.all([...RUNTIME.map(url => runtime.match(url)), ...urls.map(url => models.match(url))]);
+    const responses = await Promise.all([...RUNTIME.map(url => runtime.match(url)),
+      ...modelFiles().map(url => models.match(url))]);
     return responses.every(response => response?.ok);
+  }
+  // pipeline() may not request every expected asset. Cache each public,
+  // pinned model file explicitly, and resume any intact partial download.
+  async function stageAssets(cacheName,urls,label){
+    const cache=await caches.open(cacheName);
+    for(let i=0;i<urls.length;i++){
+      const url=urls[i];
+      if((await cache.match(url))?.ok)continue;
+      if(navigator.onLine===false)throw new Error("Reconnect to finish downloading public offline files. No text was uploaded.");
+      status(`Downloading ${label} ${i+1}/${urls.length}… Only public model files; no text is uploaded.`);
+      let response;
+      try{response=await fetch(url,{cache:"no-store"});}
+      catch(error){throw new Error(`Could not download ${label} file ${i+1}/${urls.length}. Completed files are retained. ${error?.message||""}`);}
+      if(!response?.ok||response.type==="opaque")
+        throw new Error(`Could not download ${label} file ${i+1}/${urls.length} (HTTP ${response?.status||"unavailable"}). Completed files are retained.`);
+      try{await cache.put(url,response);}
+      catch(error){
+        const storage=error?.name==="QuotaExceededError"?" Insufficient browser storage.":"";
+        throw new Error(`Could not store ${label} file ${i+1}/${urls.length}.${storage} ${error?.message||""}`);
+      }
+    }
   }
   function restartWorker(message="Offline engine restarted before repair.") {
     for (const request of pending.values()) {
@@ -143,7 +167,8 @@ const HablaOffline = (() => {
     try {
       const problem=supportProblem();
       if (problem) throw new Error(problem);
-      const controller=navigator.serviceWorker ? await controllingWorker() : null;
+      // First-time iPhone installations can download before a controlling
+      // service worker exists. Check app-shell readiness after saving files.
       const complete=await checkPack();
       // Explicit click only: if validation previously failed despite all
       // expected files being present, replace ONLY Habla's model/runtime
@@ -159,16 +184,12 @@ const HablaOffline = (() => {
       }
       if (repairNeeded || !complete) {
         if (navigator.onLine === false) throw new Error("Connect to download or repair the pack first.");
-        const cache = await caches.open(RUNTIME_CACHE);
-        for (const url of RUNTIME) {
-          if ((await cache.match(url))?.ok) continue;
-          status("Downloading the offline engine… Keep this page open.");
-          const response = await fetch(url);
-          if (!response.ok) throw new Error("The engine download failed. Retry when connected.");
-          await cache.put(url, response);
-        }
+        await stageAssets(RUNTIME_CACHE,RUNTIME,"offline engine");
+        await stageAssets(MODEL_CACHE,modelFiles(),"Spanish/English model");
         await call("install");
+        if(!await checkPack())throw new Error("Some offline model files were not retained. Retry the download; your source text is kept.");
       }
+      const controller=navigator.serviceWorker ? await controllingWorker() : null;
       await validate(controller);
       document.querySelector("#offline-use").checked = enabled;
       try {await navigator.storage?.persist?.();} catch {}
