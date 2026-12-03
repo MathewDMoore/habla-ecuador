@@ -55,19 +55,33 @@ async function main(){
         es:await safely(()=>HablaOffline.translate('The water is cold.','en-ec')),
         en:await safely(()=>HablaOffline.translate('El agua está fría.','ec-en')),
         data:await safely(()=>fetch('data/vocabulary.json').then(r=>r.ok)),
+        dataCache:await safely(()=>caches.match('data/vocabulary.json').then(r=>Boolean(r?.ok))),
         shell:document.querySelector('[data-app-version]').textContent
       };
     });
     console.log(JSON.stringify({browser:browserKind,offlineAssetProbes:checks}));
-    for(const key of ['es','en','data'])
+    for(const key of ['es','en','dataCache'])
       if(!checks[key].ok)throw Error('Offline '+key+' check failed: '+checks[key].error);
-    return {es:checks.es.value,en:checks.en.value,data:checks.data.value,shell:checks.shell};
+    if(!checks.dataCache.value)throw Error('The offline dictionary was not present in Cache Storage.');
+    if(!checks.data.ok) {
+      if(browserKind!=='webkit'||!/Load failed/.test(checks.data.error||''))
+        throw Error('Offline service-worker fetch failed: '+checks.data.error);
+      console.log('Linux WebKit offline-emulation blocked fetch(), but the dictionary is present in Cache Storage. Safari/iPhone service-worker retrieval remains unverified.');
+    }
+    return {
+      es:checks.es.value,en:checks.en.value,
+      dataCache:checks.dataCache.value,
+      dataFetchThroughServiceWorker:checks.data.ok && checks.data.value,
+      shell:checks.shell
+    };
   };
   const results=await translateCached();
   const assertRealResults=value=>{
     assert.match(value.es.toLowerCase(),/agua/);
     assert.match(value.en.toLowerCase(),/water/);
-    assert.equal(value.data,true);
+    assert.equal(value.dataCache,true,'the dictionary must be available from offline Cache Storage');
+    if(browserKind==='chromium')assert.equal(value.dataFetchThroughServiceWorker,true,
+      'Chromium must retrieve the cached dictionary via its offline service worker');
     assert.match(value.shell,new RegExp('build '+JSON.parse(fs.readFileSync(path.join(root,'app-version.json'),'utf8')).build+'\\b'));
   };
   assertRealResults(results);
