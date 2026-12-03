@@ -123,6 +123,9 @@ async function main(){
       if(data.type==='validate')return answer(failValidation?{error:'Cached model is damaged'}:{result:{directions:2}});
       if(data.type==='install'){
         repairs++;
+        // Real Transformers.js opens the model cache anew after a repair.
+        if(!repairCaches.has('habla-ecuador-offline-models-v1'))
+          repairCaches.set('habla-ecuador-offline-models-v1',new Map());
         for(const spec of Object.values(repairRun('HablaOffline.MODELS'))){
           for(const file of repairRun('HablaOffline.FILES')){
             const url=`https://huggingface.co/${spec.id}/resolve/${spec.revision}/${file}`;
