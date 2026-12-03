@@ -66,7 +66,7 @@ async function main(){
     assert.deepEqual(Array.from(run('translationWordingAlternatives().map(x=>x.text)')),[
      'The concert was great.','The concert was fantastic.','The concert was amazing.'
     ]);
-    assert.match(element('#usage-note').textContent,/separate.*wealthy-person noun.*Bolivia/i);
+    assert.match(element('#usage-note').textContent,/different wealthy-person noun in Bolivia/i);
    }
   }
  }
