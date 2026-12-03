@@ -154,7 +154,7 @@ async function main(){
   }
   const repairCtx=vm.createContext({
     console,Promise,setTimeout,clearTimeout,WebAssembly,Worker:FakeWorker,
-    document:{currentScript:{src:'offline-device.js?v=273'},querySelector:repairNode},
+    document:{currentScript:{src:'offline-device.js?v=274'},querySelector:repairNode},
     navigator:{onLine:true,storage:{persist:async()=>true}},
     localStorage:{getItem:key=>repairStorage.get(key),setItem:(key,value)=>repairStorage.set(key,value)},
     caches:{open:openRepairCache,delete:async name=>{deletedCaches.push(name);return repairCaches.delete(name);}},
@@ -191,21 +191,21 @@ async function main(){
   failValidation=false;
   await repairNode('#offline-download').events.click();
   assert.deepEqual(deletedCaches,['habla-ecuador-offline-models-v1','habla-ecuador-offline-runtime-v1']);
-  assert.equal(repairFetches.length,repairRun('HablaOffline.RUNTIME.length'),'only public runtime assets are fetched');
-  assert.ok(repairFetches.every(url=>url.startsWith('https://cdn.jsdelivr.net/')));
+  assert.equal(repairFetches.length,repairRun('HablaOffline.RUNTIME.length + Object.values(HablaOffline.MODELS).length * HablaOffline.FILES.length'),'all required public runtime and model assets are staged');
+  assert.ok(repairFetches.every(url=>url.startsWith('https://cdn.jsdelivr.net/')||url.startsWith('https://huggingface.co/Xenova/opus-mt-')),'downloads are only pinned public model/engine assets');
   assert.equal(repairWorkers[0].terminated,true,'the previous worker must not retain the damaged model');
-  assert.equal(repairWorkers.at(-1).url,'offline-worker.js?v=273');
+  assert.equal(repairWorkers.at(-1).url,'offline-worker.js?v=274');
   assert.equal(repairs,1,'model installation runs after the repair');
   assert.equal(repairRun('HablaOffline.ready'),true);
   assert.equal(repairRun('HablaOffline.repairNeeded'),false);
   assert.equal(repairNode('#offline-download').textContent,'Validate offline pack');
   assert.equal(repairStorage.get('saved-paper'),'PRIVATE USER DRAFT','repair cannot delete saved content');
   assert.equal(await repairRun('HablaOffline.translate("Sensitive content","ec-en")'),'Local translation only.');
-  assert.equal(repairFetches.length,3,'user text does not trigger any fetch');
+  assert.equal(repairFetches.length,13,'user text does not trigger any fetch');
 
   // A stale service-worker shell must not be certified ready just because
   // its *older* cached asset list is complete. Do not delete any documents.
-  let shellCache='habla-ecuador-v272';
+  let shellCache='habla-ecuador-v273';
   class FakeChannel {
     constructor(){
       this.port1={onmessage:null,close(){}};
@@ -225,9 +225,9 @@ async function main(){
   assert.equal(await repairNode('#offline-download').events.click(),false,
     'old app shell cannot validate current model pack');
   assert.equal(repairRun('HablaOffline.ready'),false);
-  assert.match(repairNode('#offline-status').textContent,/needs habla-ecuador-v273/);
+  assert.match(repairNode('#offline-status').textContent,/needs habla-ecuador-v274/);
   assert.equal(deletedCaches.length,originalCacheCount,'stale app shell does not delete model caches or drafts');
-  shellCache='habla-ecuador-v273';
+  shellCache='habla-ecuador-v274';
   assert.equal(await repairNode('#offline-download').events.click(),true);
   assert.equal(repairRun('HablaOffline.ready'),true,'matching app shell and both directions can validate');
   assert.equal(repairStorage.get('saved-paper'),'PRIVATE USER DRAFT');
