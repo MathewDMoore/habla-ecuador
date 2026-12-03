@@ -35,8 +35,17 @@ try{for(const file of ['index.html','translator.html'])for(const width of [320,3
  assert.deepEqual(evidence.alternatives,['The result turned out brilliant.']);
  // The cards render when the closed Alternatives drawer is opened.
  await page.locator('#inline-translation-alternatives > summary').click();
- await page.waitForFunction(()=>document.querySelector('#inline-alternatives-list')?.textContent.includes('The result turned out brilliant.'));
- assert.doesNotMatch(await page.locator('#inline-alternatives-list').textContent(),/No additional wording available/);
+ await page.waitForTimeout(100);
+ const drawerDebug=await page.evaluate(()=>({
+  open:document.querySelector('#inline-translation-alternatives')?.open,
+  hidden:document.querySelector('#inline-translation-alternatives')?.hidden,
+  content:document.querySelector('#inline-alternatives-list')?.textContent,
+  cards:document.querySelectorAll('#inline-alternatives-list .full-reader-alternative-card').length,
+  source:document.querySelector('#translator-input')?.value,
+  value:document.querySelector('#natural-result')?.textContent
+ }));
+ assert.match(drawerDebug.content||'',/The result turned out brilliant/,JSON.stringify(drawerDebug));
+ assert.doesNotMatch(drawerDebug.content||'',/No additional wording available/);
  await page.locator('#inline-translation-alternatives > summary').click();
  // User's phonetic transcription: offer probable slang without calling the spelling wrong.
  const vulgar=await page.evaluate(async()=>{
