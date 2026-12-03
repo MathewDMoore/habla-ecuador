@@ -6,9 +6,23 @@ const MODELS = {
 const BASE = "https://cdn.jsdelivr.net/npm/@xenova/transformers@2.17.2/dist/";
 let runtime, active, activeWay, queue = Promise.resolve(), downloadsAllowed = false;
 const networkFetch = self.fetch.bind(self);
-// Even optional configuration and WASM requests must be cache-only during translation.
+// Installation may fetch only publicly pinned model assets. It must not
+// accidentally permit arbitrary requests while a model is being installed.
+// Actual translations (including optional files and WASM) are cache-only.
+function permittedModelDownload(request) {
+  try {
+    const name=typeof request==="string" ? request : request?.url||request?.href||String(request);
+    const url=new URL(name);
+    if(url.origin!=="https://huggingface.co" || url.search || url.hash)return false;
+    return Object.values(MODELS).some(model=>{
+      const prefix=`/${model.id}/resolve/${model.revision}/`;
+      const file=url.pathname.startsWith(prefix) ? url.pathname.slice(prefix.length) : "";
+      return file.length>0 && /^[A-Za-z0-9_.\\/-]+$/.test(file) && !file.includes("..");
+    });
+  } catch {return false;}
+}
 self.fetch = async (request, options) => {
-  if (downloadsAllowed) return networkFetch(request, options);
+  if (downloadsAllowed && permittedModelDownload(request)) return networkFetch(request, options);
   for (const name of ["habla-ecuador-offline-models-v1", "habla-ecuador-offline-runtime-v1"]) {
     const hit = await (await caches.open(name)).match(request);
     if (hit) return hit;
