@@ -54,7 +54,8 @@ async function main(){
       return {
         es:await safely(()=>HablaOffline.translate('The water is cold.','en-ec')),
         en:await safely(()=>HablaOffline.translate('El agua está fría.','ec-en')),
-        data:await safely(()=>fetch('data/vocabulary.json').then(r=>r.ok)),
+        data:await safely(()=>fetchEvidenceFile('data/vocabulary.json').then(r=>r.ok)),
+        directDataFetch:await safely(()=>fetch('data/vocabulary.json').then(r=>r.ok)),
         dataCache:await safely(()=>caches.match('data/vocabulary.json').then(r=>Boolean(r?.ok))),
         shell:document.querySelector('[data-app-version]').textContent
       };
