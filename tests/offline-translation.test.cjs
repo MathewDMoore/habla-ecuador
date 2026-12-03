@@ -67,6 +67,121 @@ async function main(){
   validationProbe=true;
   assert.equal((await send('validate')).result.directions,2,'both real worker validation routes run cache-only');
   assert.ok(remoteStates.every(value=>value===false));
+  // When an interrupted installation left an active model instance, a
+  // resumed install MUST reload it. Otherwise the worker can return success
+  // while required files for that direction are still absent.
+  const reloads=[],reloadMessages=[],reloadPending=new Map();
+  let reloadDisposals=0,reloadNetworkCalls=0,reloadId=0;
+  const reloadRuntime={env:{backends:{onnx:{wasm:{}}}},pipeline:async(task,id,options)=>{
+    reloads.push({id,local:options.local_files_only,remote:reloadRuntime.env.allowRemoteModels});
+    const engine=async()=>[{translation_text:'Locally translated.'}];
+    engine.tokenizer=async()=>({input_ids:{dims:[1,8]}});
+    engine.dispose=async()=>{reloadDisposals++;};
+    return engine;
+  }};
+  const reloadWorker=vm.createContext({console,Response,Blob,URL,
+    caches:{open:async()=>({match:async url=>String(url).endsWith('transformers.min.js')?new Response('mock script'):undefined})},
+    getRuntime:async()=>reloadRuntime,
+    self:{fetch:async()=>{reloadNetworkCalls++;throw new Error('Unexpected network request');},
+      postMessage:msg=>{reloadMessages.push(msg);reloadPending.get(msg.id)?.(msg);}}
+  });
+  vm.runInContext(fs.readFileSync('offline-worker.js','utf8').replace('await import(moduleURL)','await getRuntime()'),reloadWorker);
+  const reloadSend=(type,way,text)=>new Promise(resolve=>{
+    const request=++reloadId;reloadPending.set(request,resolve);
+    reloadWorker.self.onmessage({data:{id:request,type,way,text}});
+  });
+  assert.equal((await reloadSend('translate','en-ec','Hello')).result,'Locally translated.');
+  assert.equal((await reloadSend('install')).result,true);
+  assert.deepEqual(reloads.map(x=>x.local),[true,false,false],
+    'install reloads the already active direction instead of skipping its missing files');
+  assert.equal(reloadDisposals,2,'resumed installation discards stale model objects');
+  assert.equal(reloadRuntime.env.allowRemoteModels,false,'install closes remote model access');
+  assert.equal((await reloadWorker.self.fetch('https://huggingface.co/not-cached')).status,404);
+  assert.equal(reloadNetworkCalls,0,'no network fetch happens after install during local translation');
+
+  // A full Cache Storage directory is not proof that model bytes work. A
+  // failed real inference validation must offer a user-initiated repair that
+  // replaces only offline assets, preserving private documents and app data.
+  const repairCaches=new Map(),deletedCaches=[],repairFetches=[],repairWorkers=[];
+  const openRepairCache=async name=>{
+    if(!repairCaches.has(name))repairCaches.set(name,new Map());
+    const items=repairCaches.get(name);
+    return {match:async url=>items.get(url),put:async(url,response)=>items.set(url,response)};
+  };
+  const repairStorage=new Map([['habla-ecuador-offline-only-v2','yes'],['saved-paper','PRIVATE USER DRAFT']]);
+  const repairNodes=new Map();
+  const repairNode=key=>{
+    if(!repairNodes.has(key))repairNodes.set(key,{checked:false,textContent:'',disabled:false,events:{},addEventListener(type,fn){this.events[type]=fn;}});
+    return repairNodes.get(key);
+  };
+  let failValidation=true,repairs=0;
+  class FakeWorker {
+    constructor(url){this.url=url;this.terminated=false;repairWorkers.push(this);}
+    terminate(){this.terminated=true;}
+    postMessage(data){
+      const answer=result=>Promise.resolve().then(()=>this.onmessage?.({data:{id:data.id,...result}}));
+      if(data.type==='validate')return answer(failValidation?{error:'Cached model is damaged'}:{result:{directions:2}});
+      if(data.type==='install'){
+        repairs++;
+        // Real Transformers.js opens the model cache anew after a repair.
+        if(!repairCaches.has('habla-ecuador-offline-models-v1'))
+          repairCaches.set('habla-ecuador-offline-models-v1',new Map());
+        for(const spec of Object.values(repairRun('HablaOffline.MODELS'))){
+          for(const file of repairRun('HablaOffline.FILES')){
+            const url=`https://huggingface.co/${spec.id}/resolve/${spec.revision}/${file}`;
+            repairCaches.get('habla-ecuador-offline-models-v1').set(url,{ok:true});
+          }
+        }
+        return answer({result:true});
+      }
+      if(data.type==='translate')return answer({result:'Local translation only.'});
+      return answer({error:'Unknown operation'});
+    }
+  }
+  const repairCtx=vm.createContext({
+    console,Promise,setTimeout,clearTimeout,WebAssembly,Worker:FakeWorker,
+    document:{currentScript:{src:'offline-device.js?v=272'},querySelector:repairNode},
+    navigator:{onLine:true,storage:{persist:async()=>true}},
+    localStorage:{getItem:key=>repairStorage.get(key),setItem:(key,value)=>repairStorage.set(key,value)},
+    caches:{open:openRepairCache,delete:async name=>{deletedCaches.push(name);return repairCaches.delete(name);}},
+    fetch:async url=>{repairFetches.push(url);return {ok:true};}
+  });
+  vm.runInContext(fs.readFileSync('offline-device.js','utf8'),repairCtx);
+  const repairRun=code=>vm.runInContext(code,repairCtx);
+  const restoreRuntime=await openRepairCache(repairRun('HablaOffline.RUNTIME_CACHE'));
+  const restoreModels=await openRepairCache(repairRun('HablaOffline.MODEL_CACHE'));
+  for(const url of repairRun('HablaOffline.RUNTIME'))await restoreRuntime.put(url,{ok:true});
+  for(const spec of Object.values(repairRun('HablaOffline.MODELS'))){
+    for(const file of repairRun('HablaOffline.FILES'))
+      await restoreModels.put(`https://huggingface.co/${spec.id}/resolve/${spec.revision}/${file}`,{ok:true});
+  }
+  await repairRun('HablaOffline.bind()');
+  assert.equal(repairRun('HablaOffline.ready'),false,'invalid cached model must never be shown as ready');
+  assert.equal(repairRun('HablaOffline.repairNeeded'),true);
+  assert.equal(repairNode('#offline-download').textContent,'Repair offline pack');
+  assert.equal(repairRun('HablaOffline.shouldUse()'),true,'offline-only preference survives damage');
+  assert.equal(repairWorkers.length,1,'a failed validation used a local worker');
+  repairCtx.navigator.onLine=false;
+  await repairNode('#offline-download').events.click();
+  assert.equal(deletedCaches.length,0,'never destroy a damaged but recoverable pack while offline');
+  assert.equal(repairFetches.length,0,'never reach online service in offline-only mode');
+  assert.equal(repairRun('HablaOffline.repairNeeded'),true);
+  repairCtx.navigator.onLine=true;
+  failValidation=false;
+  await repairNode('#offline-download').events.click();
+  assert.deepEqual(deletedCaches,['habla-ecuador-offline-models-v1','habla-ecuador-offline-runtime-v1']);
+  assert.equal(repairFetches.length,repairRun('HablaOffline.RUNTIME.length'),'only public runtime assets are fetched');
+  assert.ok(repairFetches.every(url=>url.startsWith('https://cdn.jsdelivr.net/')));
+  assert.equal(repairWorkers[0].terminated,true,'the previous worker must not retain the damaged model');
+  assert.equal(repairWorkers.at(-1).url,'offline-worker.js?v=272');
+  assert.equal(repairs,1,'model installation runs after the repair');
+  assert.equal(repairRun('HablaOffline.ready'),true);
+  assert.equal(repairRun('HablaOffline.repairNeeded'),false);
+  assert.equal(repairNode('#offline-download').textContent,'Validate offline pack');
+  assert.equal(repairStorage.get('saved-paper'),'PRIVATE USER DRAFT','repair cannot delete saved content');
+  assert.equal(await repairRun('HablaOffline.translate("Sensitive content","ec-en")'),'Local translation only.');
+  assert.equal(repairFetches.length,3,'user text does not trigger any fetch');
+
   console.log('Offline checks passed: complete pack validation, failed download rejection, private local routing, full paragraphs, no silent online fallback, runtime offline cache and upgrade retention.');
 }
 main().catch(e=>{console.error(e);process.exitCode=1;});

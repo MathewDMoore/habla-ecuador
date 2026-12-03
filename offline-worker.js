@@ -50,6 +50,10 @@ async function load(way, installing = false) {
 async function handle(message) {
   if (message.type === "install") {
     try {
+      // A prior partially completed installation may have a live pipeline for
+      // one direction even while model files are missing. Do not short-circuit
+      // the resumed download through activeWay === way.
+      if(active) {await active.dispose();active=null;activeWay=null;}
       for (const way of Object.keys(MODELS)) await load(way, true);
       return true;
     } finally {
