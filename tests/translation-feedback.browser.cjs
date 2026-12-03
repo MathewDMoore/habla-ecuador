@@ -71,6 +71,22 @@ try{for(const file of ['index.html','translator.html'])for(const width of [320,3
   assert.match(await page.locator('#inline-alternatives-list').textContent(),/The concert was fantastic/);
   assert.doesNotMatch(await page.locator('#inline-alternatives-list').textContent(),/No additional wording available/);
  }
+ // Verify the exact mobile failure reported by the user.
+ const variant=await page.evaluate(async()=>{
+  sourceLanguage="es-EC";targetLanguage="en-US";syncLanguagePair();
+  document.querySelector("#translator-input").value="El concierto estuvo bacana";
+  await renderTranslation();
+  return {source:document.querySelector("#translator-input").value,
+    output:document.querySelector("#natural-result").textContent,
+    visible:!document.querySelector("#translation-result").hidden,
+    note:document.querySelector("#usage-note").textContent,
+    choices:translationWordingAlternatives().map(x=>x.text)};
+ });
+ assert.equal(variant.source,"El concierto estuvo bacana");
+ assert.equal(variant.output,"The concert was awesome.");
+ assert.equal(variant.visible,true);
+ assert.match(variant.note,/gender-agreement mismatch/);
+ assert.equal(variant.choices.length,3);
  // Screenshot comparison: preserve the user's phonetic spelling and show the
  // requested contextual interpretation, with real visible choices on mobile.
  for(const input of [
