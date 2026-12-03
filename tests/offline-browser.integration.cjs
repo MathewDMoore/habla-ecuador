@@ -35,7 +35,10 @@ async function main(){
    });
   }
   await page.locator('.offline-tools').evaluate(node=>node.open=true);
-  await page.locator('#offline-download').click();
+  // This is an engine smoke test, not a navigation test. The offline
+  // controls live inside a hidden translator screen until the user opens it;
+  // activate the same click handler without Playwright's visibility gating.
+  await page.locator('#offline-download').evaluate(button=>button.click());
   const report=setInterval(async()=>{try{console.log(await page.locator('#offline-status').textContent());}catch{}},15000);
   try{await page.waitForFunction(()=>document.querySelector('#offline-status').textContent.includes('validated in both directions')||document.querySelector('#offline-status').textContent.startsWith('Offline pack not ready.'),{},{timeout:600000});}finally{clearInterval(report);}
   const status=await page.locator('#offline-status').textContent();console.log(status);assert.match(status,/validated in both directions/);
