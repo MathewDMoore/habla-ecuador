@@ -4,9 +4,13 @@ const HablaOffline = (() => {
   const MODEL_CACHE = "habla-ecuador-offline-models-v1";
   const BASE = "https://cdn.jsdelivr.net/npm/@xenova/transformers@2.17.2/dist/";
   const RUNTIME = [BASE + "transformers.min.js", BASE + "ort-wasm-simd.wasm", BASE + "ort-wasm.wasm"];
+  // Transformers.js 2.17.2 needs its v2-era ONNX exports. The July 2025
+  // upstream commits (4b002a4 / eadfd7c) were explicitly updated for v3.
+  // Pin revisions from before that migration so the two directions use
+  // compatible quantized encoder/merged-decoder files.
   const MODELS = {
-    "en-ec": {id:"Xenova/opus-mt-en-es", revision:"4b002a4c7edd54a7ced58877258b87f7efd3f892"},
-    "ec-en": {id:"Xenova/opus-mt-es-en", revision:"eadfd7c658a9d8929ac3b8e996b68a68e2c7d480"}
+    "en-ec": {id:"Xenova/opus-mt-en-es", revision:"7f9967ec100dbebf95ad46d3e6db787f2ca35922"},
+    "ec-en": {id:"Xenova/opus-mt-es-en", revision:"758083814bae1e4500a0d9661cd031820837e592"}
   };
   const FILES = ["config.json", "tokenizer.json", "tokenizer_config.json", "onnx/encoder_model_quantized.onnx", "onnx/decoder_model_merged_quantized.onnx"];
   let onlineConfirmed = false;
@@ -15,8 +19,8 @@ const HablaOffline = (() => {
   // Never mark it valid from file presence alone, and never delete other app data.
   let repairNeeded = false;
   // Match the cached app release instead of leaving the worker on an older build.
-  const workerVersion = document.currentScript?.src?.match(/\?[^#]*/)?.[0] || "?v=274";
-  const releaseBuild = /(?:\?|&)v=(\d+)/.exec(workerVersion)?.[1] || "273";
+  const workerVersion = document.currentScript?.src?.match(/\?[^#]*/)?.[0] || "?v=275";
+  const releaseBuild = /(?:\?|&)v=(\d+)/.exec(workerVersion)?.[1] || "275";
   const expectedShellCache = `habla-ecuador-v${releaseBuild}`;
   const pending = new Map();
   const fail = (code, message) => Object.assign(new Error(message), {code});
@@ -71,6 +75,28 @@ const HablaOffline = (() => {
     const responses = await Promise.all([...RUNTIME.map(url => runtime.match(url)),
       ...modelFiles().map(url => models.match(url))]);
     return responses.every(response => response?.ok);
+  }
+  // The previous release cached upstream v3 model exports under the same
+  // cache name. A newer compatible pack can exceed iPhone storage if we keep
+  // both copies. On an explicit Download/Repair tap ONLY, discard those exact
+  // obsolete public model URLs, retaining compatible partial downloads, saved
+  // texts, and every other cache. Never prune while offline.
+  const OBSOLETE_REVISIONS = [
+    "Xenova/opus-mt-en-es/resolve/4b002a4c7edd54a7ced58877258b87f7efd3f892/",
+    "Xenova/opus-mt-es-en/resolve/eadfd7c658a9d8929ac3b8e996b68a68e2c7d480/"
+  ];
+  async function pruneObsoleteModelFiles() {
+    if (navigator.onLine === false) return 0;
+    const modelCache=await caches.open(MODEL_CACHE);
+    if (typeof modelCache.keys!=="function") return 0;
+    let removed=0;
+    for (const request of await modelCache.keys()) {
+      const url=typeof request==="string"?request:request.url;
+      if (!OBSOLETE_REVISIONS.some(revision=>url.startsWith("https://huggingface.co/"+revision))) continue;
+      if (await modelCache.delete(request)) removed++;
+    }
+    if (removed) status(`Removed ${removed} incompatible public model files to free space. Saved translations and remaining downloads were kept.`);
+    return removed;
   }
   // pipeline() may not request every expected asset. Cache each public,
   // pinned model file explicitly, and resume any intact partial download.
@@ -186,6 +212,7 @@ const HablaOffline = (() => {
       }
       if (replacing || !complete) {
         if (navigator.onLine === false) throw new Error("Connect to download or repair the pack first.");
+        await pruneObsoleteModelFiles();
         await stageAssets(RUNTIME_CACHE,RUNTIME,"offline engine");
         await stageAssets(MODEL_CACHE,modelFiles(),"Spanish/English model");
         await call("install");
@@ -216,8 +243,13 @@ const HablaOffline = (() => {
   }
   function shouldUse() { return enabled || (ready && navigator.onLine === false); }
   async function translate(text, way) {
-    if (startup) await startup;
-    if (validating) await validating;
+    try {
+      if (startup) await startup;
+      if (validating) await validating;
+    } catch(error) {
+      throw fail("offline_engine","The offline pack failed startup validation. " +
+        (error?.message||"Use Repair offline pack while connected; your text is preserved."));
+    }
     if (!ready && !supportProblem() && await checkPack()) {
       try { await validate(); }
       catch (error) { throw fail("offline_engine", "The downloaded pack could not start: " + error.message); }
@@ -268,6 +300,6 @@ const HablaOffline = (() => {
       }
     } else if (enabled) status("On-device mode requested, but the pack is incomplete. Download and validate it first. Your text will not be sent online in this mode.");
   }
-  return {reportOnlineSuccess(){onlineConfirmed=true;updateModeBadge();}, reportOnlineFailure(){onlineConfirmed=false;updateModeBadge();}, get busy(){return installing || Boolean(validating) || pending.size > 0;}, get ready(){return ready;}, get repairNeeded(){return repairNeeded;}, canPrepare:()=>!supportProblem(), prepare, bind, shouldUse, translate, checkPack, RUNTIME, RUNTIME_CACHE, MODEL_CACHE, MODELS, FILES};
+  return {reportOnlineSuccess(){onlineConfirmed=true;updateModeBadge();}, reportOnlineFailure(){onlineConfirmed=false;updateModeBadge();}, get busy(){return installing || Boolean(validating) || pending.size > 0;}, get ready(){return ready;}, get repairNeeded(){return repairNeeded;}, canPrepare:()=>!supportProblem(), prepare, bind, shouldUse, translate, checkPack, pruneObsoleteModelFiles, RUNTIME, RUNTIME_CACHE, MODEL_CACHE, MODELS, FILES};
 })();
 

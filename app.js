@@ -102,7 +102,7 @@ const phrases = [
   { en:"I was cleared to go back to work today with no limitations, but I convinced the doctor to give me another week to recover.", es:"Hoy me autorizaron a volver al trabajo sin restricciones, pero convencí al doctor de que me diera una semana más para recuperarme.", natural:"Hoy me dieron el alta para volver al trabajo sin restricciones, pero convencí al doctor de que me diera una semana más para recuperarme.", note:"Me dieron el alta is natural for medical clearance. Para recuperarme sounds more idiomatic than a literal translation of healing time.", register:"Medical/work · neutral Ecuador", keys:["hoy me dieron el alta","me autorizaron a volver al trabajo"] },
 ];
 
-const APP_VERSION = "0.27.63 · build 274";
+const APP_VERSION = "0.27.64 · build 275";
 
 const TRANSLATOR_LANGUAGES = {
   "en-US": {label:"U.S. English", family:"en", voice:"en-US"},
@@ -5469,6 +5469,32 @@ function clearConversation() {
   $("#conversation-status").textContent = "Conversation cleared. Nothing was stored.";
 }
 
+// Safari/WebKit may reject a normal fetch() after the browser enters
+// airplane mode even when the service worker precached the public dictionary.
+// Read only Habla's bundled, public JSON references from Cache Storage first
+// while offline. Never apply this fallback to user text or translation APIs.
+async function fetchEvidenceFile(path,{signal}={}) {
+  if(!/^data\/[a-z0-9-]+\.json$/.test(path))
+    throw new Error("Only bundled public dictionary files can use the offline cache.");
+  const fromCache=async()=>{
+    if(typeof caches==="undefined" || typeof caches.match!=="function")return null;
+    try { const response=await caches.match(path); return response?.ok ? response : null; }
+    catch { return null; }
+  };
+  if(navigator.onLine===false) {
+    const cached=await fromCache();
+    if(cached)return cached;
+  }
+  try {
+    const response=await fetch(path,{cache:"no-cache",signal});
+    return response?.ok ? response : (await fromCache())||response;
+  } catch(error) {
+    const cached=await fromCache();
+    if(cached)return cached;
+    throw error;
+  }
+}
+
 async function loadEvidence() {
   const status = $("#dictionary-status");
   if (!status) return;
@@ -5483,7 +5509,7 @@ async function loadEvidence() {
       "data/review-queue.json",
       "data/ecuador-bolivia-comparisons-v1.json"
     ];
-    const responses = await Promise.all(paths.map(path => fetch(path, {cache:"no-cache",signal:controller.signal})));
+    const responses = await Promise.all(paths.map(path => fetchEvidenceFile(path,{signal:controller.signal})));
     if (responses.some(response => !response.ok)) throw new Error("source file unavailable");
     const [learner, vocabulary, candidates, sources, queue, comparisons] = await Promise.all(responses.map(response => response.json()));
     evidenceSources = new Map(sources.map(source => [source.id, source]));
@@ -7157,7 +7183,7 @@ function init() {
       HablaTutorial.bind({navigate:openView,launchQuery}));
   }
   const updateRegistration = "serviceWorker" in navigator
-    ? navigator.serviceWorker.register("sw.js?v=274", {updateViaCache:"none"}).catch(() => null)
+    ? navigator.serviceWorker.register("sw.js?v=275", {updateViaCache:"none"}).catch(() => null)
     : Promise.resolve(null);
   if(typeof HablaUpdates!=="undefined") HablaUpdates.start({version:APP_VERSION,registration:updateRegistration,isProtected:()=>Boolean(
     recognition || activeRecognitionButton || dictionaryPracticeSession || lessonStep > 1 || musicListening || musicCapturedText || musicPassages.length

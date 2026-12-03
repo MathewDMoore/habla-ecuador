@@ -14,6 +14,14 @@ async function main(){
   await assert.rejects(run('HablaOffline.translate("New text", "en-ec")'),e=>e.code==='offline_unsupported');
   assert.equal(networkCalls,0,'missing pack never silently sends text online');
   const urls=run('[...HablaOffline.RUNTIME,...Object.values(HablaOffline.MODELS).flatMap(m=>HablaOffline.FILES.map(f=>`https://huggingface.co/${m.id}/resolve/${m.revision}/${f}`))]');
+  // The v2 runtime cannot be pinned to the 2025 upstream v3 model migrations.
+  const compatiblePins={
+    "en-ec":"7f9967ec100dbebf95ad46d3e6db787f2ca35922",
+    "ec-en":"758083814bae1e4500a0d9661cd031820837e592"
+  };
+  for(const [way,revision] of Object.entries(compatiblePins))
+    assert.equal(run('HablaOffline.MODELS['+JSON.stringify(way)+'].revision'),revision);
+
   for(const url of urls)stored.set(url,{ok:true});
   assert.equal(await run('HablaOffline.checkPack()'),true);
   stored.set(urls.at(-1),{ok:false});
@@ -28,6 +36,19 @@ async function main(){
   assert.equal(await vm.runInContext('requestGeneralTranslation("Ven, corazón, escucha.","ec-en",{purpose:"everyday",target:"en-GB"})',app),'Come, sweetheart, listen.');
   app.HablaOffline.translate=async()=>{throw Object.assign(new Error('Local failure'),{code:'offline_engine'});};
   await assert.rejects(vm.runInContext('requestGeneralTranslation("texto nuevo","ec-en")',app),e=>e.code==='offline_engine');
+  // WebKit can fail ordinary fetch() while in airplane mode even though the
+  // service-worker's public dictionary files exist in Cache Storage.
+  let dictionaryNetworkCalls=0;
+  app.caches={match:async path=>path==='data/vocabulary.json'?{ok:true,source:'bundled-public-cache'}:undefined};
+  app.fetch=async()=>{dictionaryNetworkCalls++;throw Error('Browser offline network fetch failed');};
+  assert.equal((await vm.runInContext('fetchEvidenceFile("data/vocabulary.json")',app)).source,'bundled-public-cache');
+  assert.equal(dictionaryNetworkCalls,0,'offline public dictionary is read cache-first without network');
+  app.navigator.onLine=true;
+  assert.equal((await vm.runInContext('fetchEvidenceFile("data/vocabulary.json")',app)).source,'bundled-public-cache');
+  assert.equal(dictionaryNetworkCalls,1,'failed online read falls back to the already cached public evidence');
+  await assert.rejects(vm.runInContext('fetchEvidenceFile("https://example.com/private?q=sensitive")',app),
+    /Only bundled public dictionary files/,'never route private URLs to the cache fallback');
+  app.navigator.onLine=false;
   // Activation preserves model/runtime and unrelated caches across app upgrades.
   const events={},deleted=[],puts=[];let onlineRequests=0;
   const sw=vm.createContext({URL,Response,self:{location:{origin:'https://example.test'},clients:{claim(){}},skipWaiting(){},addEventListener:(type,fn)=>events[type]=fn},caches:{keys:async()=>['habla-ecuador-v66','habla-ecuador-v70','habla-ecuador-offline-models-v1','habla-ecuador-offline-runtime-v1','other-app'],delete:async key=>deleted.push(key),open:async()=>({match:async()=>({ok:true,body:'cached'}),put:async(...args)=>puts.push(args)})},fetch:async()=>{onlineRequests++;throw new Error('offline');}});
@@ -59,6 +80,9 @@ async function main(){
   assert.equal((await worker.self.fetch('https://huggingface.co/missing')).status,404,'optional missing files cannot trigger HTTP');
   assert.equal((await worker.self.fetch('/models/local-path')).status,404,'local path probes cannot trigger HTTP');
   assert.equal((await worker.self.fetch('https://huggingface.co/cached')).ok,true);
+  for(const [way,revision] of Object.entries(compatiblePins))
+    assert.equal(vm.runInContext('MODELS['+JSON.stringify(way)+'].revision',worker),revision,
+      'worker must load the same v2-era pinned models as installer');
   const modelPrefix=vm.runInContext('MODELS["ec-en"]',worker);
   const approvedUrl=`https://huggingface.co/${modelPrefix.id}/resolve/${modelPrefix.revision}/onnx/encoder_model_quantized.onnx`;
   assert.equal(vm.runInContext('permittedModelDownload('+JSON.stringify(approvedUrl)+')',worker),true,
@@ -67,6 +91,8 @@ async function main(){
    'https://api.mymemory.translated.net/get?q=PRIVATE',
    'https://evil.example/collect?draft=PRIVATE',
    approvedUrl+'?q=PRIVATE',
+   'https://huggingface.co/Xenova/opus-mt-es-en/resolve/eadfd7c658a9d8929ac3b8e996b68a68e2c7d480/config.json',
+   'https://huggingface.co/Xenova/opus-mt-en-es/resolve/4b002a4c7edd54a7ced58877258b87f7efd3f892/config.json',
    'https://huggingface.co/Xenova/opus-mt-es-en/resolve/main/config.json',
    'https://huggingface.co/Xenova/opus-mt-es-en/resolve/'+modelPrefix.revision+'/../secret'
   ]){
@@ -120,7 +146,12 @@ async function main(){
   const openRepairCache=async name=>{
     if(!repairCaches.has(name))repairCaches.set(name,new Map());
     const items=repairCaches.get(name);
-    return {match:async url=>items.get(url),put:async(url,response)=>items.set(url,response)};
+    return {
+      match:async url=>items.get(typeof url==='string'?url:url.url),
+      put:async(url,response)=>items.set(url,response),
+      keys:async()=>[...items.keys()].map(url=>({url})),
+      delete:async request=>items.delete(typeof request==='string'?request:request.url)
+    };
   };
   const repairStorage=new Map([['habla-ecuador-offline-only-v2','yes'],['saved-paper','PRIVATE USER DRAFT']]);
   const repairNodes=new Map();
@@ -154,7 +185,7 @@ async function main(){
   }
   const repairCtx=vm.createContext({
     console,Promise,setTimeout,clearTimeout,WebAssembly,Worker:FakeWorker,
-    document:{currentScript:{src:'offline-device.js?v=274'},querySelector:repairNode},
+    document:{currentScript:{src:'offline-device.js?v=275'},querySelector:repairNode},
     navigator:{onLine:true,storage:{persist:async()=>true}},
     localStorage:{getItem:key=>repairStorage.get(key),setItem:(key,value)=>repairStorage.set(key,value)},
     caches:{open:openRepairCache,delete:async name=>{deletedCaches.push(name);return repairCaches.delete(name);}},
@@ -169,6 +200,24 @@ async function main(){
     for(const file of repairRun('HablaOffline.FILES'))
       await restoreModels.put(`https://huggingface.co/${spec.id}/resolve/${spec.revision}/${file}`,{ok:true});
   }
+  // An explicit model upgrade may prune only old public v3 blobs.
+  // Private drafts, unrelated caches and intact compatible downloads survive.
+  const oldV3Url='https://huggingface.co/Xenova/opus-mt-es-en/resolve/eadfd7c658a9d8929ac3b8e996b68a68e2c7d480/onnx/encoder_model_quantized.onnx';
+  const publicModels=repairCaches.get('habla-ecuador-offline-models-v1');
+  publicModels.set(oldV3Url,{ok:true});
+  const anotherApp=await openRepairCache('other-app');
+  await anotherApp.put('https://other.example/saved-file',{ok:true});
+  repairCtx.navigator.onLine=false;
+  assert.equal(await repairRun('HablaOffline.pruneObsoleteModelFiles()'),0);
+  assert.equal(publicModels.has(oldV3Url),true,'never remove retained files while offline');
+  repairCtx.navigator.onLine=true;
+  assert.equal(await repairRun('HablaOffline.pruneObsoleteModelFiles()'),1);
+  assert.equal(publicModels.has(oldV3Url),false,'remove only incompatible public v3 model files');
+  const compatibleRevision=repairRun('HablaOffline.MODELS["ec-en"].revision');
+  assert.equal(publicModels.has(`https://huggingface.co/Xenova/opus-mt-es-en/resolve/${compatibleRevision}/onnx/encoder_model_quantized.onnx`),true,
+    'keep compatible model files and intact partial downloads');
+  assert.equal((await anotherApp.match('https://other.example/saved-file')).ok,true);
+  assert.equal(repairStorage.get('saved-paper'),'PRIVATE USER DRAFT','no user content changes');
   await repairRun('HablaOffline.bind()');
   assert.equal(repairRun('HablaOffline.ready'),false,'invalid cached model must never be shown as ready');
   assert.equal(repairRun('HablaOffline.repairNeeded'),true);
@@ -194,7 +243,7 @@ async function main(){
   assert.equal(repairFetches.length,repairRun('HablaOffline.RUNTIME.length + Object.values(HablaOffline.MODELS).length * HablaOffline.FILES.length'),'all required public runtime and model assets are staged');
   assert.ok(repairFetches.every(url=>url.startsWith('https://cdn.jsdelivr.net/')||url.startsWith('https://huggingface.co/Xenova/opus-mt-')),'downloads are only pinned public model/engine assets');
   assert.equal(repairWorkers[0].terminated,true,'the previous worker must not retain the damaged model');
-  assert.equal(repairWorkers.at(-1).url,'offline-worker.js?v=274');
+  assert.equal(repairWorkers.at(-1).url,'offline-worker.js?v=275');
   assert.equal(repairs,1,'model installation runs after the repair');
   assert.equal(repairRun('HablaOffline.ready'),true);
   assert.equal(repairRun('HablaOffline.repairNeeded'),false);
@@ -256,9 +305,9 @@ async function main(){
   assert.equal(await repairNode('#offline-download').events.click(),false,
     'old app shell cannot validate current model pack');
   assert.equal(repairRun('HablaOffline.ready'),false);
-  assert.match(repairNode('#offline-status').textContent,/needs habla-ecuador-v274/);
+  assert.match(repairNode('#offline-status').textContent,/needs habla-ecuador-v275/);
   assert.equal(deletedCaches.length,originalCacheCount,'stale app shell does not delete model caches or drafts');
-  shellCache='habla-ecuador-v274';
+  shellCache='habla-ecuador-v275';
   assert.equal(await repairNode('#offline-download').events.click(),true);
   assert.equal(repairRun('HablaOffline.ready'),true,'matching app shell and both directions can validate');
   assert.equal(repairStorage.get('saved-paper'),'PRIVATE USER DRAFT');

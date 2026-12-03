@@ -1,7 +1,9 @@
 /* Quantized Marian/OPUS models. Only pack installation allows model downloads. */
+// Both revisions predate upstream Transformers.js v3 ONNX model migrations;
+// the local inference runtime remains pinned to @xenova/transformers 2.17.2.
 const MODELS = {
-  "en-ec": {id:"Xenova/opus-mt-en-es", revision:"4b002a4c7edd54a7ced58877258b87f7efd3f892"},
-  "ec-en": {id:"Xenova/opus-mt-es-en", revision:"eadfd7c658a9d8929ac3b8e996b68a68e2c7d480"}
+  "en-ec": {id:"Xenova/opus-mt-en-es", revision:"7f9967ec100dbebf95ad46d3e6db787f2ca35922"},
+  "ec-en": {id:"Xenova/opus-mt-es-en", revision:"758083814bae1e4500a0d9661cd031820837e592"}
 };
 const BASE = "https://cdn.jsdelivr.net/npm/@xenova/transformers@2.17.2/dist/";
 let runtime, active, activeWay, queue = Promise.resolve(), downloadsAllowed = false;
