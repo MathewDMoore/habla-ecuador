@@ -35,7 +35,10 @@ async function main(){
    });
   }
   await page.locator('.offline-tools').evaluate(node=>node.open=true);
-  await page.locator('#offline-download').click();
+  // This is an engine smoke test, not a navigation test. The offline
+  // controls live inside a hidden translator screen until the user opens it;
+  // activate the same click handler without Playwright's visibility gating.
+  await page.locator('#offline-download').evaluate(button=>button.click());
   const report=setInterval(async()=>{try{console.log(await page.locator('#offline-status').textContent());}catch{}},15000);
   try{await page.waitForFunction(()=>document.querySelector('#offline-status').textContent.includes('validated in both directions')||document.querySelector('#offline-status').textContent.startsWith('Offline pack not ready.'),{},{timeout:600000});}finally{clearInterval(report);}
   const status=await page.locator('#offline-status').textContent();console.log(status);assert.match(status,/validated in both directions/);
@@ -43,7 +46,7 @@ async function main(){
   await page.reload();
   await page.waitForFunction(()=>document.querySelector('#offline-status').textContent.includes('validated in both directions'),{},{timeout:180000});
   const results=await page.evaluate(async()=>({es:await HablaOffline.translate('The water is cold.','en-ec'),en:await HablaOffline.translate('El agua está fría.','ec-en'),data:await fetch('data/vocabulary.json').then(r=>r.ok),shell:document.querySelector('[data-app-version]').textContent}));
-  assert.match(results.es.toLowerCase(),/agua/);assert.match(results.en.toLowerCase(),/water/);assert.equal(results.data,true);assert.match(results.shell,/build 105/);
+  assert.match(results.es.toLowerCase(),/agua/);assert.match(results.en.toLowerCase(),/water/);assert.equal(results.data,true);assert.match(results.shell,new RegExp('build '+JSON.parse(fs.readFileSync(path.join(root,'app-version.json'),'utf8')).build+'\\b'));
   assert.equal(onlineTranslationCalls,0);
   console.log(JSON.stringify({offlineReopen:true,actualModels:true,...results,onlineTranslationCalls}));
  }finally{await browser.close();await new Promise(resolve=>server.close(resolve));}
