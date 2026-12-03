@@ -4,7 +4,7 @@ function harness(supported=true, initialSaved=new Map()){
  const node=k=>{if(!nodes.has(k))nodes.set(k,{textContent:'',checked:false,disabled:false,events:{},addEventListener(t,f){this.events[t]=f;}});return nodes.get(k);};
  class Channel{constructor(){this.port1={close(){}};this.port2={reply:data=>queueMicrotask(()=>this.port1.onmessage({data})),close(){}};}}
  const controller={postMessage(message,ports){assert.equal(message.type,'OFFLINE_SHELL_STATUS');ports[0].reply({ready:true});}};
- const cachedWorker=fs.readFileSync('sw.js','utf8').match(/offline-worker\\.js\\?v=\\d+/)?.[0];
+ const cachedWorker=fs.readFileSync('sw.js','utf8').match(/offline-worker\.js\?v=\d+/)?.[0];
  assert.ok(cachedWorker,'offline worker must be retained under a versioned cache key');
  class Worker{constructor(url){assert.equal(url,cachedWorker);}postMessage(message){messages.push(message);queueMicrotask(()=>this.onmessage({data:broken?{id:message.id,error:'Cached model failed validation'}:{id:message.id,result:message.type==='validate'?{directions:2}:'Una traducción nueva.'}}));}terminate(){}}
  const navigator={onLine:true,...(supported?{serviceWorker:{ready:Promise.resolve(),controller},storage:{persist:async()=>{messages.push({type:'persist'});return false;}}}:{})};
