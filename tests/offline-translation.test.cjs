@@ -91,8 +91,8 @@ async function main(){
       if(data.type==='validate')return answer(failValidation?{error:'Cached model is damaged'}:{result:{directions:2}});
       if(data.type==='install'){
         repairs++;
-        for(const spec of Object.values(repairCtx.HablaOffline.MODELS)){
-          for(const file of repairCtx.HablaOffline.FILES){
+        for(const spec of Object.values(repairRun('HablaOffline.MODELS'))){
+          for(const file of repairRun('HablaOffline.FILES')){
             const url=`https://huggingface.co/${spec.id}/resolve/${spec.revision}/${file}`;
             repairCaches.get('habla-ecuador-offline-models-v1').set(url,{ok:true});
           }
