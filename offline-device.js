@@ -15,7 +15,9 @@ const HablaOffline = (() => {
   // Never mark it valid from file presence alone, and never delete other app data.
   let repairNeeded = false;
   // Match the cached app release instead of leaving the worker on an older build.
-  const workerVersion = document.currentScript?.src?.match(/\?[^#]*/)?.[0] || "?v=272";
+  const workerVersion = document.currentScript?.src?.match(/\?[^#]*/)?.[0] || "?v=273";
+  const releaseBuild = /(?:\?|&)v=(\d+)/.exec(workerVersion)?.[1] || "273";
+  const expectedShellCache = `habla-ecuador-v${releaseBuild}`;
   const pending = new Map();
   const fail = (code, message) => Object.assign(new Error(message), {code});
   function supportProblem() {
@@ -44,7 +46,13 @@ const HablaOffline = (() => {
     const channel=new MessageChannel();
     try {
       return await deadline(new Promise((resolve,reject)=> {
-        channel.port1.onmessage=({data})=>data?.ready ? resolve(true) : reject(new Error("App files or dictionary data are incomplete. Reload while connected and retry."));
+        channel.port1.onmessage=({data})=>{
+          if (data?.ready && data.cache===expectedShellCache) return resolve(true);
+          const mismatch=data?.cache && data.cache!==expectedShellCache;
+          reject(new Error(mismatch
+            ? `The active offline app cache is from ${data.cache}, but this app needs ${expectedShellCache}. Close and reopen Habla while connected; your drafts are preserved.`
+            : "App files or dictionary data are incomplete. Reload while connected and retry."));
+        };
         controller.postMessage({type:"OFFLINE_SHELL_STATUS"},[channel.port2]);
       }),8000,"The app cache needs an update. Reload while connected and retry.");
     } finally {channel.port1.close();channel.port2.close();}
@@ -95,7 +103,7 @@ const HablaOffline = (() => {
         repairNeeded=true;
         restartWorker("The on-device engine timed out. Your text is kept; retry after repairing.");
         status("On-device engine timed out. Tap Repair offline pack while connected. Your text was not sent online.");
-      },type === "install" ? 600000 : 180000);
+      },type === "install" ? 900000 : type === "validate" ? 600000 : 180000);
       pending.set(id, {resolve, reject, timer});
       try {worker.postMessage({id, type, ...payload});}
       catch(error){clearTimeout(timer);pending.delete(id);reject(fail("offline_engine",error.message));}
@@ -140,14 +148,14 @@ const HablaOffline = (() => {
       // Explicit click only: if validation previously failed despite all
       // expected files being present, replace ONLY Habla's model/runtime
       // caches, never saved texts, drafts, other apps, or the app shell.
-      if(repairNeeded && complete) {
+      if(repairNeeded) {
+        // Validation failed, so even a partially present cache can contain bad
+        // bytes. A user-initiated repair replaces only model/runtime caches.
         if(navigator.onLine===false)throw new Error("Connect before repairing the offline pack. Your text stays on this device.");
         status("Repairing damaged offline model and engine caches. This downloads the pack again; no text is uploaded.");
         restartWorker();
         await caches.delete(MODEL_CACHE);
         await caches.delete(RUNTIME_CACHE);
-      } else if(repairNeeded) {
-        restartWorker();
       }
       if (repairNeeded || !complete) {
         if (navigator.onLine === false) throw new Error("Connect to download or repair the pack first.");
@@ -167,7 +175,10 @@ const HablaOffline = (() => {
       return true;
     } catch (error) {
       ready=false;
-      status('Offline pack not ready. ' + (error.message || "Download interrupted; retry to continue."));
+      const reason=error?.name==="QuotaExceededError" || /quotaexceeded|storage quota|not enough space/i.test(error?.message||"")
+        ? "Browser storage is full or its quota was exceeded. Free some device storage, keep any saved drafts, then retry the offline download."
+        : (error.message || "Download interrupted; retry to continue.");
+      status("Offline pack not ready. " + reason);
       return false;
     } finally {
       button.disabled=false;
