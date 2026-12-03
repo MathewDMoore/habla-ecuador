@@ -3209,7 +3209,7 @@ function translationErrorMessage(error) {
     offline_engine:["On-device translation could not finish.", "Your source text is preserved. Retry with a shorter section; reload if the device ran out of memory. No online service was used."],
     network:["The translation service could not be reached.", "The browser did not receive a response. This may be a connection or access problem; a daily quota has not been confirmed. Tap Retry translation when connected."],
     invalid_response:["The service returned an unreadable response.", "Tap Retry translation. Your source text is preserved."],
-    unreliable_response:["The free translation result looks unreliable.", "It returned texting shorthand in place of ordinary wording. Habla kept your source text and did not invent a replacement. Retry or consult the regional dictionary."],
+    unreliable_response:["The translation result looks unreliable.", "The engine returned texting shorthand in place of ordinary wording. Habla kept your source text and did not invent a replacement. Retry or consult the regional dictionary."],
     request_limit:["The service rejected a translation segment.", "Use a shorter section and retry. Your source text is preserved."],
     service:["The service rejected this translation.", "Retry later. Your source text is preserved."]
   };
@@ -3494,6 +3494,8 @@ async function requestGeneralTranslation(text, way=direction, {purpose=translati
     const reviewedPart=chunk.separator?null:reviewedCourtesyTranslation(chunk.text,{source,target,purpose});
     const draft=chunk.separator ? chunk.text : reviewedPart !== null ? reviewedPart : cached !== undefined ? cached : (onDevice ? await HablaOffline.translate(chunk.text,way) : await requestTranslationChunk(chunk.text,way,purpose,captureAlternatives));
     if (!isCurrent()) throw translationFailure("superseded");
+    if(!chunk.separator && unrequestedTextingShorthand(draft,chunk.text,{way,purpose}))
+      throw translationFailure("unreliable_response","Texting shorthand returned in place of ordinary language");
     if(!chunk.separator&&cached===undefined)chunkProgress?.write(index,chunk.text,draft);
     let contextualDraft=(image||music)&&way==='ec-en'&&!chunk.separator?refineImageEnglish(draft,chunk.text,text,{musicContext:music}):draft;
     if(way==='ec-en'&&!chunk.separator&&purpose!=='academic'&&typeof HablaSpanishContext!=='undefined')contextualDraft=HablaSpanishContext.refine(contextualDraft,chunk.text,{purpose}).text;
