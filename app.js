@@ -3341,7 +3341,7 @@ function reviewedMeaningTranslation(text,{source,target,purpose="everyday"}={}) 
         {text:`${subject} ${tense} fantastic.`,label:"Enthusiastic / Entusiasta",note:"Stronger positive reaction, appropriate to an enjoyable event."},
         {text:`${subject} ${tense} amazing.`,label:"Expressive / Expresivo",note:"A warmer, enthusiastic alternative."}
       ],
-      note:`This sentence praises an event, so ${eventPraise[4]} is interpreted as awesome/brilliant, not as a name or a wealthy person. ${eventPraise[4]==="bacana" && events[eventPraise[2]].article==="el" ? "With the masculine event noun, the source may have a gender-agreement mismatch; the learner’s exact words are preserved. " : ""}ASALE documents positive bacán/bacana and bacano/bacana adjective senses in certain countries, and a different wealthy-person noun sense in Bolivia. This contextual translation does not establish regional use in every selected country.`,
+      note:`This sentence praises an event, so ${eventPraise[4]} is interpreted as awesome/brilliant, not as a name or a wealthy person. ${eventPraise[4]==="bacana" && events[eventPraise[2]].article==="el" ? "With the masculine event noun, the source may have a gender-agreement mismatch; the learner’s exact words are preserved. " : ""}ASALE documents positive bacán/bacana and bacano/bacana adjective senses in certain countries, and a different wealthy-person noun in Bolivia. This contextual translation does not establish regional use in every selected country.`,
       url:evidence?.url||"https://www.asale.org/damer/bac%C3%A1n"
     };
   }
