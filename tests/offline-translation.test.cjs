@@ -36,6 +36,19 @@ async function main(){
   assert.equal(await vm.runInContext('requestGeneralTranslation("Ven, corazón, escucha.","ec-en",{purpose:"everyday",target:"en-GB"})',app),'Come, sweetheart, listen.');
   app.HablaOffline.translate=async()=>{throw Object.assign(new Error('Local failure'),{code:'offline_engine'});};
   await assert.rejects(vm.runInContext('requestGeneralTranslation("texto nuevo","ec-en")',app),e=>e.code==='offline_engine');
+  // WebKit can fail ordinary fetch() while in airplane mode even though the
+  // service-worker's public dictionary files exist in Cache Storage.
+  let dictionaryNetworkCalls=0;
+  app.caches={match:async path=>path==='data/vocabulary.json'?{ok:true,source:'bundled-public-cache'}:undefined};
+  app.fetch=async()=>{dictionaryNetworkCalls++;throw Error('Browser offline network fetch failed');};
+  assert.equal((await vm.runInContext('fetchEvidenceFile("data/vocabulary.json")',app)).source,'bundled-public-cache');
+  assert.equal(dictionaryNetworkCalls,0,'offline public dictionary is read cache-first without network');
+  app.navigator.onLine=true;
+  assert.equal((await vm.runInContext('fetchEvidenceFile("data/vocabulary.json")',app)).source,'bundled-public-cache');
+  assert.equal(dictionaryNetworkCalls,1,'failed online read falls back to the already cached public evidence');
+  await assert.rejects(vm.runInContext('fetchEvidenceFile("https://example.com/private?q=sensitive")',app),
+    /Only bundled public dictionary files/,'never route private URLs to the cache fallback');
+  app.navigator.onLine=false;
   // Activation preserves model/runtime and unrelated caches across app upgrades.
   const events={},deleted=[],puts=[];let onlineRequests=0;
   const sw=vm.createContext({URL,Response,self:{location:{origin:'https://example.test'},clients:{claim(){}},skipWaiting(){},addEventListener:(type,fn)=>events[type]=fn},caches:{keys:async()=>['habla-ecuador-v66','habla-ecuador-v70','habla-ecuador-offline-models-v1','habla-ecuador-offline-runtime-v1','other-app'],delete:async key=>deleted.push(key),open:async()=>({match:async()=>({ok:true,body:'cached'}),put:async(...args)=>puts.push(args)})},fetch:async()=>{onlineRequests++;throw new Error('offline');}});
