@@ -8,7 +8,7 @@ async function run(browser,native,width=390){
  await page.route('**/*',r=>{const u=new URL(r.request().url()),file=path.join(root,u.pathname.replace('/habla-ecuador/',''));
   return u.origin===origin&&fs.existsSync(file)&&!file.endsWith('.mp3')?r.fulfill({path:file}):r.abort();});
  await page.addInitScript(()=>{
-  localStorage.setItem("habla-tutorial-seen-v2","1");
+  window===window.top && localStorage.setItem("habla-tutorial-seen-v2","1");
   window.testShares=[];window.testCopies=[];window.testMessages=[];
   Object.defineProperty(navigator,'share',{configurable:true,writable:true,value:data=>{window.testShares.push(data);return new Promise(resolve=>window.finishShare=resolve);}});
   Object.defineProperty(navigator,'clipboard',{configurable:true,value:{writeText:async text=>{window.testCopies.push(text);}}});

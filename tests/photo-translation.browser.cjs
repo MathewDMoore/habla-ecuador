@@ -6,7 +6,7 @@ async function run(browser,entry,width){
  const page=await context.newPage(),errors=[],requests=[];page.on('pageerror',e=>errors.push(e.message));
  page.on('requestfailed',request=>requests.push({url:request.url(),error:request.failure()}));
  await page.addInitScript(()=>{
-  localStorage.setItem('habla-tutorial-seen-v2','1');window.__copies=[];
+  window===window.top && localStorage.setItem('habla-tutorial-seen-v2','1');window.__copies=[];
   Object.defineProperty(navigator,'clipboard',{configurable:true,value:{writeText:async text=>{window.__copies.push(text);}}});
   window.Tesseract={createWorker:async()=>({recognize:async(image,opts,output)=>{
    if(!output.blocks)throw new Error('Missing geometry request');

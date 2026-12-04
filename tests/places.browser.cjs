@@ -4,7 +4,7 @@ const countries=['EC','BO','MX','VE','PE','CO','CU','AR','CL','CR','DO','SV','GT
 (async()=>{const engine=process.env.HABLA_BROWSER_ENGINE||'chromium',browser=await pw[engine].launch(engine==='chromium'?{args:['--no-sandbox']}:{});
 try{for(const file of ['index.html','translator.html']){
  const context=await browser.newContext({viewport:{width:390,height:844},serviceWorkers:'block'}),page=await context.newPage();
- await page.addInitScript(()=>localStorage.setItem('habla-tutorial-seen-v2','1'));
+ await page.addInitScript(()=>window===window.top && localStorage.setItem('habla-tutorial-seen-v2','1'));
  await page.route('**/*',r=>{const u=new URL(r.request().url());if(u.protocol==='blob:')return r.continue();const p=path.join(__dirname,'..',u.pathname.replace('/habla-ecuador/',''));return u.origin==='https://mathewdmoore.github.io'&&fs.existsSync(p)&&fs.statSync(p).isFile()?r.fulfill({path:p}):r.abort()});
  await page.goto('https://mathewdmoore.github.io/habla-ecuador/'+file);
  for(const id of ['source-language-select','target-language-select','conversation-spanish-language','regional-slang-region','regional-slang-target','app-share-region']){

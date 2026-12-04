@@ -3,7 +3,7 @@ const pw=require(process.env.HABLA_PLAYWRIGHT_MODULE||'playwright');
 (async()=>{const engine=process.env.HABLA_BROWSER_ENGINE||'chromium',browser=await pw[engine].launch(engine==='chromium'?{args:['--no-sandbox']}:{});
 try{for(const file of ['index.html','translator.html'])for(const width of [320,390]){
 const context=await browser.newContext({viewport:{width,height:844},isMobile:true,hasTouch:true,serviceWorkers:'block'}),page=await context.newPage();
-await page.addInitScript(()=>localStorage.setItem('habla-tutorial-seen-v2','1'));
+await page.addInitScript(()=>window===window.top && localStorage.setItem('habla-tutorial-seen-v2','1'));
 await page.route('**/*',r=>{const u=new URL(r.request().url()),p=path.join(__dirname,'..',u.pathname.replace('/habla-ecuador/',''));return u.origin==='https://mathewdmoore.github.io'&&fs.existsSync(p)&&fs.statSync(p).isFile()?r.fulfill({path:p}):r.abort()});
 await page.goto('https://mathewdmoore.github.io/habla-ecuador/'+file);
 if(file==='index.html')await page.locator('.bottom-nav [data-open="translator-view"]').click();
@@ -59,7 +59,7 @@ assert.equal(await page.locator('#english-speaker-name').inputValue(),'Annalise'
 assert.equal(await page.locator('#conversation-text-speaker').inputValue(),'english');
 await page.locator('#conversation-text-speaker').selectOption('spanish::Maria');
 assert.equal(await page.locator('#spanish-speaker-name').inputValue(),'Maria');
-assert.equal(await page.locator('[data-speaker-region="spanish"]').textContent(),'Guayaquil, Ecuador');
+assert.equal(await page.locator('[data-speaker-region="spanish"]').textContent(),'Guayaquil, 🇪🇨 Ecuador');
 assert.match(await page.locator('#conversation-text-speaker option:checked').textContent(),/Maria.*Guayaquil.*Español/);
 assert.match(await page.locator('[data-conversation-text-profile]').textContent(),/Maria.*Guayaquil.*Español/);
 assert.match(await page.locator('[data-conversation-profile="english"][data-profile-name="Eddie"]').textContent(),/Holguín/);
@@ -68,7 +68,7 @@ await page.locator('[data-conversation-profile="spanish"][data-profile-name="Gra
 await page.locator('[data-person-country="spanish"]').selectOption('es-VE');
 await page.locator('[data-person-city="spanish"]').fill('Caracas');
 await page.locator('[data-person-city="spanish"]').press('Tab');
-assert.equal(await page.locator('[data-speaker-region="spanish"]').textContent(),'Caracas, Venezuela');
+assert.equal(await page.locator('[data-speaker-region="spanish"]').textContent(),'Caracas, 🇻🇪 Venezuela');
 if(!await page.locator('#spanish-speaker-name').isVisible())await page.locator('.conversation-more-names summary').click();
 await page.locator('#spanish-speaker-name').fill('Ayssel');
 await page.locator('[data-person-country="spanish"]').selectOption('es-MX');
@@ -108,7 +108,7 @@ await page.locator('[data-person-region="spanish"]').press('Tab');
 await page.locator('[data-person-city="spanish"]').fill('Test city');
 await page.locator('[data-person-city="spanish"]').press('Tab');
 assert.equal(await page.locator('#conversation-spanish-language').inputValue(),'es-VE','country does not change the chosen spoken language');
-assert.match(await page.locator('[data-speaker-region="spanish"]').textContent(),/Test city, Test province, Argentina/);
+assert.match(await page.locator('[data-speaker-region="spanish"]').textContent(),/Test city, Test province, 🇦🇷 Argentina/);
 await page.locator('#people-region-search').fill('Test province');
 assert.match(await page.locator('[data-people-index-results]').textContent(),/Grayson/);
 await page.locator('[data-conversation-profile="spanish"][data-profile-name="Maria"]').tap();

@@ -10,7 +10,7 @@ async function test(browser,entry){
  const page=await context.newPage(),errors=[];
  page.on('pageerror',e=>errors.push(e.message));
  await page.addInitScript(({spanish})=>{
-  localStorage.setItem('habla-tutorial-seen-v2','1');
+  window===window.top && localStorage.setItem('habla-tutorial-seen-v2','1');
   Object.defineProperty(navigator,'clipboard',{configurable:true,value:undefined});
   window.__ocrCalls=[];
   window.Tesseract={createWorker:async language=>({

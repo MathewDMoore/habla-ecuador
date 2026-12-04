@@ -15,7 +15,7 @@ async function run(browser,file,width){
   return local.startsWith(root+path.sep)&&fs.existsSync(local)&&fs.statSync(local).isFile()
    ?route.fulfill({path:local}):route.abort();
  });
- await page.addInitScript(()=>{localStorage.setItem("habla-tutorial-seen-v2","1");});
+ await page.addInitScript(()=>{window===window.top && localStorage.setItem("habla-tutorial-seen-v2","1");});
  await page.goto(origin+"/habla-ecuador/"+file+"?start=translate");
  await page.waitForSelector("#translation-history");
  assert.equal(await page.locator("#translation-history").getAttribute("open"),null,"compact by default");

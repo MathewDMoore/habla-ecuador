@@ -8,7 +8,7 @@ const pw=require(process.env.HABLA_PLAYWRIGHT_MODULE||'playwright');
   for(const entry of ['index.html','translator.html']){
    const page=await browser.newPage({viewport:{width:390,height:844},serviceWorkers:'block'});
    await page.addInitScript(()=>{
-    localStorage.setItem('habla-tutorial-seen-v2','1');
+    window===window.top && localStorage.setItem('habla-tutorial-seen-v2','1');
     window.__frames=[];
     window.Tesseract={createWorker:async()=>({recognize:async canvas=>{
      window.__frames.push({width:canvas.width,height:canvas.height,data:canvas.toDataURL()});
@@ -76,13 +76,16 @@ const pw=require(process.env.HABLA_PLAYWRIGHT_MODULE||'playwright');
     assert.equal(await page.locator('.view.active').getAttribute('id'),'music-view');
     assert.equal(await page.locator('.bottom-nav [aria-current="page"]').getAttribute('data-open'),'music-view');
     assert.equal(await page.locator('#native-music-workspace #native-translation-workspace').isVisible(),true);
-    await page.locator('#native-music-options > summary').click();
    }
-   if(entry==='translator.html'){
-    await page.locator('#translation-setup > summary').click();
-    await page.locator('#music-session-settings > summary').click();
+   // Native and standalone layouts have different settings disclosures.
+   // Follow the actual visible path, opening only panels that are closed.
+   const speechDetails=page.locator('#native-speech-details');
+   const parents=speechDetails.locator('xpath=ancestor::details');
+   for(let i=0;i<await parents.count();i++){
+    const parent=parents.nth(i);
+    if(!await parent.evaluate(panel=>panel.open))await parent.locator(':scope > summary').click();
    }
-   await page.locator('#native-speech-details > summary').click();
+   if(!await speechDetails.evaluate(panel=>panel.open))await speechDetails.locator(':scope > summary').click();
    await page.locator('#native-speech-details select').selectOption('legacy-on-device');
    await page.locator('#music-listen').click();
    assert.match(await page.locator('#music-listen').textContent(),/Starting/);

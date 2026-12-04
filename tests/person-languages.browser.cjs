@@ -6,7 +6,7 @@ try{for(const file of ['index.html','translator.html'])for(const width of [320,3
  const context=await browser.newContext({viewport:{width,height:844},isMobile:true,hasTouch:true,serviceWorkers:'block'}),page=await context.newPage(),errors=[];
  page.on('pageerror',e=>errors.push(e.message));
  await page.addInitScript(()=>{
-  localStorage.setItem('habla-tutorial-seen-v2','1');
+  window===window.top && localStorage.setItem('habla-tutorial-seen-v2','1');
   window.SpeechRecognition=class{start(){window.personTestRecognition=this;this.onstart?.();this.onaudiostart?.();}stop(){this.stopped=true;this.onend?.();}abort(){this.aborted=true;this.onend?.();}};
  });
  await page.route('**/*',r=>{const u=new URL(r.request().url()),p=path.join(__dirname,'..',u.pathname.replace('/habla-ecuador/',''));return u.origin==='https://mathewdmoore.github.io'&&fs.existsSync(p)&&fs.statSync(p).isFile()?r.fulfill({path:p}):r.abort()});

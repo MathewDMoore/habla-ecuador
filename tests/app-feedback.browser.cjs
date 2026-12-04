@@ -7,7 +7,7 @@ const root=path.resolve(__dirname,'..'),origin='https://mathewdmoore.github.io',
  const context=await browser.newContext({viewport:{width,height:844},isMobile:true,hasTouch:true}),page=await context.newPage(),errors=[];page.on('pageerror',e=>errors.push(e.message));
  await page.route('**/*',r=>{const u=new URL(r.request().url()),f=path.join(root,u.pathname.replace('/habla-ecuador/',''));return u.origin===origin&&fs.existsSync(f)&&fs.statSync(f).isFile()?r.fulfill({path:f}):r.abort();});
  await page.addInitScript(()=>{
-  localStorage.setItem('habla-tutorial-seen-v2','1');
+  window===window.top && localStorage.setItem('habla-tutorial-seen-v2','1');
   window.copies=[];window.shares=[];Object.defineProperty(navigator,'clipboard',{configurable:true,value:{writeText:async text=>copies.push(text)}});
   Object.defineProperty(navigator,'share',{configurable:true,writable:true,value:async data=>{shares.push(data);}});
  });

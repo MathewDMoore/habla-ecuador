@@ -7,7 +7,7 @@ const pw=require(process.env.HABLA_PLAYWRIGHT_MODULE||'playwright'),root=path.re
  const page=await context.newPage(),failures=[];let requests=0;
  page.on('requestfailed',request=>failures.push({url:request.url(),error:request.failure()?.errorText}));
  await page.addInitScript(()=>{
-  localStorage.setItem('habla-tutorial-seen-v2','1');
+  window===window.top && localStorage.setItem('habla-tutorial-seen-v2','1');
   Object.defineProperty(navigator,'mediaDevices',{configurable:true,value:{getUserMedia:async()=>{
    const canvas=document.createElement('canvas');canvas.width=1000;canvas.height=600;const ctx=canvas.getContext('2d');
    const draw=()=>{ctx.fillStyle='#fff';ctx.fillRect(0,0,1000,600);ctx.fillStyle='#101010';ctx.font='bold 68px sans-serif';ctx.fillText('OPEN DAILY',100,220);};draw();
