@@ -3206,7 +3206,7 @@ function translationErrorMessage(error) {
     offline:["You appear to be offline.", "New text can be translated offline after downloading the pack. Your source text is preserved."],
     offline_unsupported:["This browser cannot store or run the offline pack.", "Open Habla in Safari to download the pack. On-device only keeps your text off the online service."],
     offline_pack:["Download the offline pack first.", "Connect, tap Download offline pack, and keep the page open until it is ready. On-device mode never sends your text to the online service."],
-    offline_engine:["On-device translation could not finish.", "Your source text is preserved. Retry with a shorter section; reload if the device ran out of memory. No online service was used."],
+    offline_engine:["On-device translation could not finish.", "Your source text is preserved. Open Offline translation to check or repair the pack, then retry. On-device only never falls back to the online service."],
     network:["The translation service could not be reached.", "The browser did not receive a response. This may be a connection or access problem; a daily quota has not been confirmed. Tap Retry translation when connected."],
     invalid_response:["The service returned an unreadable response.", "Tap Retry translation. Your source text is preserved."],
     unreliable_response:["The translation result looks unreliable.", "The engine returned texting shorthand in place of ordinary wording. Habla kept your source text and did not invent a replacement. Retry or consult the regional dictionary."],
@@ -4233,6 +4233,7 @@ async function renderTranslation({allowImported=false, allowMusic=false}={}) {
     const embeddedSlang = autoMusic ? {text:sourceText,entries:[]} : prepareEmbeddedEcuadorianSlang(sourceText,direction);
     let onDevice = Boolean((allowImported&&wholeDocumentTools?.usesDevice())
       || (typeof HablaOffline !== "undefined" && HablaOffline.shouldUse()));
+    let usedOfflineRecovery = false;
     result.hidden = false;
     missing.hidden = true;
     $("#translation-result .result-label").textContent = translationPurpose === "academic"
@@ -4260,6 +4261,7 @@ async function renderTranslation({allowImported=false, allowMusic=false}={}) {
         const recoverable=["network","timeout","quota","rate_limit","service","invalid_response"].includes(error?.code);
         if(onDevice || !current() || !recoverable || typeof HablaOffline === "undefined" || !HablaOffline.ready)throw error;
         onDevice=true;
+        usedOfflineRecovery=true;
         providerAlternatives=[];
         $("#usage-note").textContent="Online translation unavailable; translating with the validated offline pack. / Servicio no disponible; traduciendo con el paquete sin conexión validado.";
         translated=await requestGeneralTranslation(embeddedSlang.text,direction,{...options,onDevice:true,receiveAlternatives:undefined});
@@ -4359,7 +4361,9 @@ async function renderTranslation({allowImported=false, allowMusic=false}={}) {
       }
       if (onDevice && !gestureMeaning && !regionalIdiom?.preferIdiomatic && !referenceMatch && !localVulgarity && !localIndifference && !documentedInsult && !wordMeanings.length) {
         $("#literal-result").textContent += " · On-device machine draft";
-        $("#usage-note").innerHTML += "<p>Translated on this device without the online service. Review regional wording and research terminology.</p>";
+        $("#usage-note").innerHTML += usedOfflineRecovery
+          ? "<p>The online service was attempted but could not finish. This draft was completed on this device. Review regional wording and research terminology.</p>"
+          : "<p>Translated on this device without the online service. Review regional wording and research terminology.</p>";
       }
     } catch (error) {
       if (!current()) return;
@@ -4371,7 +4375,13 @@ async function renderTranslation({allowImported=false, allowMusic=false}={}) {
       lastCompletedTranslation = null;
       const message = translationErrorMessage(error);
       $("#no-result p").textContent = message.title;
-      $("#no-result small").textContent = message.help;
+      const repairNeeded = onDevice && typeof HablaOffline !== "undefined" && HablaOffline.repairNeeded;
+      $("#no-result small").textContent = (usedOfflineRecovery
+        ? "The online service failed, and on-device recovery could not finish. " : "") + (repairNeeded
+        ? "Repair the offline pack while connected, then retry. On-device only keeps your text off the online service. Your source text is preserved."
+        : message.help);
+      $("#natural-result").textContent = "";
+      if ($("#translation-edit-status")) $("#translation-edit-status").textContent = "Translation failed. Your source text is preserved.";
       $("#no-result").dataset.translationError = error.code || "service";
       if ($("#retry-translation")) $("#retry-translation").hidden = false;
 

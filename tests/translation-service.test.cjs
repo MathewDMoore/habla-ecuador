@@ -567,6 +567,17 @@ async function main(){
  assert.equal(run('lastCompletedTranslation.onDevice'),true,'fallback result is labelled on-device');
  assert.match(element('#natural-result').textContent,/Creo/);
  assert.equal(requests.length,1);
+ assert.match(element('#usage-note').innerHTML,/online service was attempted/);
+ // Recovery can fail after the online request; never claim no online attempt.
+ fresh();context.HablaOffline={ready:true,repairNeeded:true,shouldUse:()=>false,translate:async()=>{throw Object.assign(new Error('Missing tokenizer.json'),{code:'offline_engine'});}};
+ await run('renderTranslation()');
+ assert.equal(requests.length,1);
+ assert.equal(element('#natural-result').textContent,'');
+ assert.equal(element('#translation-edit-status').textContent,'Translation failed. Your source text is preserved.');
+ assert.match(element('#no-result small').textContent,/online service failed, and on-device recovery/);
+ assert.match(element('#no-result small').textContent,/Repair the offline pack/);
+ assert.doesNotMatch(element('#no-result small').textContent,/No online service was used/);
+ assert.equal(element('#translator-input').value,'I believe that what you know and what I know are closely related');
  // On-device-only failures must never send text online.
  fresh();context.HablaOffline={ready:true,shouldUse:()=>true,translate:async()=>{throw Object.assign(new Error('Model unavailable'),{code:'offline_engine'});}};
  await run('renderTranslation()');
