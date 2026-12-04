@@ -4231,7 +4231,7 @@ async function renderTranslation({allowImported=false, allowMusic=false}={}) {
   }
   if (!phrase) {
     const embeddedSlang = autoMusic ? {text:sourceText,entries:[]} : prepareEmbeddedEcuadorianSlang(sourceText,direction);
-    const onDevice = Boolean((allowImported&&wholeDocumentTools?.usesDevice())
+    let onDevice = Boolean((allowImported&&wholeDocumentTools?.usesDevice())
       || (typeof HablaOffline !== "undefined" && HablaOffline.shouldUse()));
     result.hidden = false;
     missing.hidden = true;
@@ -4249,8 +4249,21 @@ async function renderTranslation({allowImported=false, allowMusic=false}={}) {
     try {
       const inputType=importedDocument?.kind==='image'?'image':musicInput?'music':undefined;
       let providerAlternatives = [];
-      const translated = await requestGeneralTranslation(embeddedSlang.text,direction,{isCurrent:current,onDevice,inputType,
-        receiveAlternatives:embeddedSlang.text === sourceText ? choices => { providerAlternatives = choices; } : undefined});
+      let translated, usedOfflineFallback = false;
+      try {
+        translated = await requestGeneralTranslation(embeddedSlang.text,direction,{isCurrent:current,onDevice,inputType,
+          receiveAlternatives:embeddedSlang.text === sourceText ? choices => { providerAlternatives = choices; } : undefined});
+      } catch (error) {
+        // Only fall back from the online route to an already validated local pack.
+        // Never send an explicitly local request to a remote provider.
+        if (onDevice || !current() || typeof HablaOffline === "undefined" || HablaOffline.ready !== true ||
+            !["quota","rate_limit","timeout","offline","network","invalid_response","unreliable_response","service"].includes(error?.code)) throw error;
+        onDevice = true;
+        usedOfflineFallback = true;
+        providerAlternatives = [];
+        $("#usage-note").textContent = "Online service unavailable. Trying the validated on-device pack…";
+        translated = await requestGeneralTranslation(embeddedSlang.text,direction,{isCurrent:current,onDevice:true,inputType});
+      }
       if (!current()) return;
       if (!autoMusic && translated.trim().toLowerCase() === sourceText.toLowerCase()) {
         const elsewhere=HablaSpanishContext.dictionaryMeanings(sourceText,requestContext);
@@ -4346,7 +4359,9 @@ async function renderTranslation({allowImported=false, allowMusic=false}={}) {
       }
       if (onDevice && !gestureMeaning && !regionalIdiom?.preferIdiomatic && !referenceMatch && !localVulgarity && !localIndifference && !documentedInsult && !wordMeanings.length) {
         $("#literal-result").textContent += " · On-device machine draft";
-        $("#usage-note").innerHTML += "<p>Translated on this device without the online service. Review regional wording and research terminology.</p>";
+        $("#usage-note").innerHTML += usedOfflineFallback
+          ? "<p>The online service was attempted but could not finish. The translation was completed on this device. Review regional wording and research terminology.</p>"
+          : "<p>Translated on this device without the online service. Review regional wording and research terminology.</p>";
       }
     } catch (error) {
       if (!current()) return;
@@ -4358,7 +4373,11 @@ async function renderTranslation({allowImported=false, allowMusic=false}={}) {
       lastCompletedTranslation = null;
       const message = translationErrorMessage(error);
       $("#no-result p").textContent = message.title;
-      $("#no-result small").textContent = message.help;
+      const modelRepair = onDevice && typeof HablaOffline !== "undefined" && HablaOffline.repairNeeded;
+      $("#no-result small").textContent = modelRepair
+        ? "Repair the offline pack while connected, then retry. To explicitly use online translation, turn off On-device only. Your source text is preserved." : message.help;
+      if ($("#translation-edit-status")) $("#translation-edit-status").textContent = "Translation failed. Your source text is preserved.";
+      $("#natural-result").textContent = "";
       $("#no-result").dataset.translationError = error.code || "service";
       if ($("#retry-translation")) $("#retry-translation").hidden = false;
 
