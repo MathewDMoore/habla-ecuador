@@ -78,7 +78,11 @@ const pw=require(process.env.HABLA_PLAYWRIGHT_MODULE||'playwright');
     assert.equal(await page.locator('#native-music-workspace #native-translation-workspace').isVisible(),true);
     await page.locator('#native-music-options > summary').click();
    }
-   await page.locator('#native-speech-details').evaluate(panel=>panel.open=true);
+   if(entry==='translator.html'){
+    await page.locator('#translation-setup > summary').click();
+    await page.locator('#music-session-settings > summary').click();
+   }
+   await page.locator('#native-speech-details > summary').click();
    await page.locator('#native-speech-details select').selectOption('legacy-on-device');
    await page.locator('#music-listen').click();
    assert.match(await page.locator('#music-listen').textContent(),/Starting/);

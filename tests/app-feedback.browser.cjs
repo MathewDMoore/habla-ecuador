@@ -7,6 +7,7 @@ const root=path.resolve(__dirname,'..'),origin='https://mathewdmoore.github.io',
  const context=await browser.newContext({viewport:{width,height:844},isMobile:true,hasTouch:true}),page=await context.newPage(),errors=[];page.on('pageerror',e=>errors.push(e.message));
  await page.route('**/*',r=>{const u=new URL(r.request().url()),f=path.join(root,u.pathname.replace('/habla-ecuador/',''));return u.origin===origin&&fs.existsSync(f)&&fs.statSync(f).isFile()?r.fulfill({path:f}):r.abort();});
  await page.addInitScript(()=>{
+  localStorage.setItem('habla-tutorial-seen-v2','1');
   window.copies=[];window.shares=[];Object.defineProperty(navigator,'clipboard',{configurable:true,value:{writeText:async text=>copies.push(text)}});
   Object.defineProperty(navigator,'share',{configurable:true,writable:true,value:async data=>{shares.push(data);}});
  });
@@ -37,7 +38,8 @@ const root=path.resolve(__dirname,'..'),origin='https://mathewdmoore.github.io',
  await page.evaluate(()=>HablaUI.set(HablaUI.language==='es'?'en':'es'));assert.equal(await form.locator('[name=reference]').inputValue(),'Copy');assert.equal(await form.locator('[name=correction]').inputValue(),'Neutral proposed correction');
  await page.locator('#feedback-close').click();assert.equal(await dialog.isVisible(),false);assert.equal(await open.evaluate(el=>document.activeElement===el),true);
  // Reporting another entry must not overwrite an unfinished draft.
- const entry=page.locator('[data-feedback-reference]').first();const reference=await entry.getAttribute('data-feedback-reference');await entry.evaluate(el=>el.scrollIntoView({block:'center'}));await page.waitForTimeout(150);await entry.click();assert.equal(await form.locator('[name=reference]').inputValue(),'Copy');
+ await page.locator('.bottom-nav [data-open="dictionary-view"]').click();
+ const entry=page.locator('#regional-slang-results [data-feedback-reference]').first();const reference=await entry.getAttribute('data-feedback-reference');await entry.evaluate(el=>el.scrollIntoView({block:'center'}));await page.waitForTimeout(150);await entry.click();assert.equal(await form.locator('[name=reference]').inputValue(),'Copy');
  await page.locator('#feedback-clear').click();await page.locator('#feedback-close').click();await entry.evaluate(el=>el.scrollIntoView({block:'center'}));await page.waitForTimeout(150);await entry.click();assert.equal(await form.locator('[name=reference]').inputValue(),reference);assert.equal(await form.locator('[name=topic]').inputValue(),'regional');
  await form.locator('[name=problem]').fill('A regional observation.');await page.locator('#feedback-save').click();assert.equal(await page.locator('#translator-input').inputValue(),'Private synthetic source');assert.equal(await page.locator('#natural-result').textContent(),'Private synthetic draft');await page.reload();await open.click();await page.locator('#feedback-review > summary').click();assert.equal(await form.locator('[name=reference]').inputValue(),reference);assert.equal(await form.locator('[name=problem]').inputValue(),'A regional observation.');
  await page.evaluate(()=>navigator.share=undefined);await page.locator('#feedback-share').click();assert.equal(await page.evaluate(()=>copies.length),1,'unsupported share copies the current report');

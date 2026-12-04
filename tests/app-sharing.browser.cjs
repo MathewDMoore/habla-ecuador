@@ -60,7 +60,7 @@ async function run(browser,native,width=390){
  }
  await page.goto(home+'?start=dictionary&region=es-CU&ui=es');
  const cubaCards=page.locator('#regional-slang-results .regional-slang-card');
- const general=cubaCards.filter({has:page.getByRole('heading',{name:'afeminado / afeminada',exact:true})});
+ const general=cubaCards.filter({has:page.getByRole('heading',{name:'afeminado / afeminada',exact:true,includeHidden:true})});
  // Strong language is intentionally hidden behind an expandable disclosure.
  // Open it before asserting the Spanish explanatory text is visible.
  const strongLanguage=page.locator('#regional-slang-results details').filter({has:general});

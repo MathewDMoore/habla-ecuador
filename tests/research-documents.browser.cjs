@@ -35,6 +35,8 @@ async function checkPaper(browser, {file, width, ui, native}) {
     return route.abort();
   });
   await page.addInitScript(() => {
+    // Fixtures apply to the app, never Chromium's sandboxed document frames.
+    if (window !== window.top) return;
     localStorage.setItem('habla-tutorial-seen-v2', '1');
     window.hablaSharedPapers = [];
     Object.defineProperties(navigator, {
