@@ -4231,7 +4231,7 @@ async function renderTranslation({allowImported=false, allowMusic=false}={}) {
   }
   if (!phrase) {
     const embeddedSlang = autoMusic ? {text:sourceText,entries:[]} : prepareEmbeddedEcuadorianSlang(sourceText,direction);
-    const onDevice = Boolean((allowImported&&wholeDocumentTools?.usesDevice())
+    let onDevice = Boolean((allowImported&&wholeDocumentTools?.usesDevice())
       || (typeof HablaOffline !== "undefined" && HablaOffline.shouldUse()));
     result.hidden = false;
     missing.hidden = true;
@@ -4249,8 +4249,21 @@ async function renderTranslation({allowImported=false, allowMusic=false}={}) {
     try {
       const inputType=importedDocument?.kind==='image'?'image':musicInput?'music':undefined;
       let providerAlternatives = [];
-      const translated = await requestGeneralTranslation(embeddedSlang.text,direction,{isCurrent:current,onDevice,inputType,
-        receiveAlternatives:embeddedSlang.text === sourceText ? choices => { providerAlternatives = choices; } : undefined});
+      const options={isCurrent:current,onDevice,inputType,
+        receiveAlternatives:embeddedSlang.text === sourceText ? choices => { providerAlternatives = choices; } : undefined};
+      let translated;
+      try {
+        translated = await requestGeneralTranslation(embeddedSlang.text,direction,options);
+      } catch (error) {
+        // A validated local pack can recover an unavailable online service.
+        // Never reverse this fallback: on-device-only text stays on device.
+        const recoverable=["network","timeout","quota","rate_limit","service","invalid_response"].includes(error?.code);
+        if(onDevice || !current() || !recoverable || typeof HablaOffline === "undefined" || !HablaOffline.ready)throw error;
+        onDevice=true;
+        providerAlternatives=[];
+        $("#usage-note").textContent="Online translation unavailable; translating with the validated offline pack. / Servicio no disponible; traduciendo con el paquete sin conexión validado.";
+        translated=await requestGeneralTranslation(embeddedSlang.text,direction,{...options,onDevice:true,receiveAlternatives:undefined});
+      }
       if (!current()) return;
       if (!autoMusic && translated.trim().toLowerCase() === sourceText.toLowerCase()) {
         const elsewhere=HablaSpanishContext.dictionaryMeanings(sourceText,requestContext);

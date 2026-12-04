@@ -553,6 +553,31 @@ async function main(){
  fresh();context.current=true;handler=async text=>{context.current=false;return ok(text);};
  await assert.rejects(run('requestGeneralTranslation(long,"ec-en",{isCurrent:()=>current})'),e=>e.code==='superseded');
  assert.equal(requests.length,1,'superseded passage stops sending remaining segments');
+ // Main translator recovery: service failure can use an already validated pack.
+ fresh();
+ let deviceCalls=0;
+ context.HablaOffline={ready:true,shouldUse:()=>false,translate:async()=>{deviceCalls++;return 'Creo que lo que sabes está relacionado con lo que sé.';}};
+ handler=async()=>{throw new TypeError('Failed to fetch');};
+ run('sourceLanguage="en-US";targetLanguage="es-BO";direction="en-ec";translationPurpose="everyday"');
+ element('#translator-input').value='I believe that what you know and what I know are closely related';
+ await run('renderTranslation()');
+ assert.equal(deviceCalls,1);
+ assert.equal(element('#translation-result').hidden,false);
+ assert.equal(element('#no-result').hidden,true);
+ assert.equal(run('lastCompletedTranslation.onDevice'),true,'fallback result is labelled on-device');
+ assert.match(element('#natural-result').textContent,/Creo/);
+ assert.equal(requests.length,1);
+ // On-device-only failures must never send text online.
+ fresh();context.HablaOffline={ready:true,shouldUse:()=>true,translate:async()=>{throw Object.assign(new Error('Model unavailable'),{code:'offline_engine'});}};
+ await run('renderTranslation()');
+ assert.equal(requests.length,0);
+ assert.equal(element('#no-result').dataset.translationError,'offline_engine');
+ // An unavailable pack is not downloaded automatically to recover a request.
+ fresh();context.HablaOffline={ready:false,shouldUse:()=>false,translate:async()=>{throw Error('Must not use an unvalidated pack');}};
+ await run('renderTranslation()');
+ assert.equal(element('#no-result').dataset.translationError,'network');
+ assert.equal(requests.length,1);
+ context.HablaOffline=previousOffline;
  assert.ok(fs.readFileSync('sw.js','utf8').includes('new URL(event.request.url).origin !== self.location.origin'),'service worker does not replace API failures with cached HTML');
  console.log('Translation service checks passed: full input, UTF-8 limits, decimals, cached retries, quota warnings, timeout/offline/network/invalid responses, rate limits and stale batch cancellation.');
 }
