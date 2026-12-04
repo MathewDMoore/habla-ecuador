@@ -4258,7 +4258,7 @@ async function renderTranslation({allowImported=false, allowMusic=false}={}) {
       } catch (error) {
         // A validated local pack can recover an unavailable online service.
         // Never reverse this fallback: on-device-only text stays on device.
-        const recoverable=["network","timeout","quota","rate_limit","service","invalid_response"].includes(error?.code);
+        const recoverable=["offline","network","timeout","quota","rate_limit","service","invalid_response"].includes(error?.code);
         if(onDevice || !current() || !recoverable || typeof HablaOffline === "undefined" || !HablaOffline.ready)throw error;
         onDevice=true;
         usedOfflineRecovery=true;

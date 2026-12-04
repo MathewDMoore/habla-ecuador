@@ -568,6 +568,19 @@ async function main(){
  assert.match(element('#natural-result').textContent,/Creo/);
  assert.equal(requests.length,1);
  assert.match(element('#usage-note').innerHTML,/online service was attempted/);
+ // An iPhone can lose connectivity after an online request has started.
+ fresh();
+ handler=async()=>{context.navigator.onLine=false;throw new TypeError('Connection dropped');};
+ try {
+  await run('renderTranslation()');
+  assert.equal(requests.length,1);
+  assert.equal(deviceCalls,2,'a connection drop also recovers with the validated pack');
+  assert.equal(run('lastCompletedTranslation.onDevice'),true);
+  assert.match(element('#natural-result').textContent,/Creo/);
+ } finally {
+  context.navigator.onLine=true;
+ }
+ handler=async()=>{throw new TypeError('Failed to fetch');};
  // Recovery can fail after the online request; never claim no online attempt.
  fresh();context.HablaOffline={ready:true,repairNeeded:true,shouldUse:()=>false,translate:async()=>{throw Object.assign(new Error('Missing tokenizer.json'),{code:'offline_engine'});}};
  await run('renderTranslation()');

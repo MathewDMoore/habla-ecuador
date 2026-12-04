@@ -145,7 +145,7 @@ const HablaOffline = (() => {
             ready=false;
             repairNeeded=true;
             restartWorker("The offline model could not load; your text is preserved.");
-            status("Offline model failed to load. Tap Repair offline pack while connected. Your text was not sent online.");
+            status("Offline model failed to load. Tap Repair offline pack while connected.");
           }
         } else request.resolve(data.result);
       };
@@ -153,7 +153,7 @@ const HablaOffline = (() => {
         ready = false;
         repairNeeded = true;
         restartWorker("The on-device engine could not start.");
-        status("On-device engine stopped. Tap Repair offline pack while connected. Your text was not sent online.");
+        status("On-device engine stopped. Tap Repair offline pack while connected.");
       };
     }
     const id = ++serial;
@@ -162,7 +162,7 @@ const HablaOffline = (() => {
         ready=false;
         repairNeeded=true;
         restartWorker("The on-device engine timed out. Your text is kept; retry after repairing.");
-        status("On-device engine timed out. Tap Repair offline pack while connected. Your text was not sent online.");
+        status("On-device engine timed out. Tap Repair offline pack while connected.");
       },type === "install" ? 900000 : type === "validate" ? 600000 : 180000);
       pending.set(id, {resolve, reject, timer, type});
       try {worker.postMessage({id, type, ...payload});}
