@@ -553,6 +553,46 @@ async function main(){
  fresh();context.current=true;handler=async text=>{context.current=false;return ok(text);};
  await assert.rejects(run('requestGeneralTranslation(long,"ec-en",{isCurrent:()=>current})'),e=>e.code==='superseded');
  assert.equal(requests.length,1,'superseded passage stops sending remaining segments');
+ // Online failure can use a validated local model in either direction.
+ const fallbackCalls=[];
+ context.HablaOffline={ready:true,shouldUse:()=>false,translate:async(text,way)=>{
+   fallbackCalls.push({text,way});
+   return way==='en-ec'?'Las ventanas necesitan pintura.':'The windows need painting.';
+ }};
+ for(const [source,target,way,input,output] of [
+   ['en-US','es-BO','en-ec','The windows need painting.','Las ventanas necesitan pintura.'],
+   ['es-BO','en-GB','ec-en','Las ventanas necesitan pintura.','The windows need painting.']
+ ]){
+   fresh();handler=async()=>{throw new TypeError('Failed to fetch');};
+   run('sourceLanguage='+JSON.stringify(source)+';targetLanguage='+JSON.stringify(target)+';direction='+JSON.stringify(way)+';translationPurpose="everyday"');
+   element('#translator-input').value=input;
+   await run('renderTranslation()');
+   assert.equal(element('#natural-result').textContent,output);
+   assert.equal(element('#no-result').hidden,true);
+   assert.equal(requests.length,1);
+   assert.equal(fallbackCalls.at(-1).way,way);
+   assert.match(element('#usage-note').innerHTML,/online service was attempted but could not finish/i);
+   assert.equal(element('#translator-input').value,input);
+ }
+ assert.equal(fallbackCalls.length,2);
+ // Explicit on-device only remains private even when the pack breaks.
+ fresh();context.HablaOffline.shouldUse=()=>true;
+ context.HablaOffline.repairNeeded=true;
+ context.HablaOffline.translate=async()=>{throw Object.assign(new Error('Missing tokenizer.json'),{code:'offline_engine'});};
+ await run('renderTranslation()');
+ assert.equal(requests.length,0,'offline failure never uploads source text');
+ assert.equal(element('#no-result').hidden,false);
+ assert.equal(element('#natural-result').textContent,'');
+ assert.match(element('#translation-edit-status').textContent,/Translation failed/);
+ assert.match(element('#no-result small').textContent,/Repair the offline pack/);
+ assert.equal(element('#translator-input').value,'Las ventanas necesitan pintura.');
+ // An unvalidated pack is not an automatic fallback.
+ fresh();context.HablaOffline.shouldUse=()=>false;context.HablaOffline.ready=false;
+ context.HablaOffline.translate=async()=>{throw new Error('Must not invoke unvalidated pack');};
+ await run('renderTranslation()');
+ assert.equal(requests.length,1);
+ assert.equal(element('#no-result').dataset.translationError,'network');
+ context.HablaOffline=previousOffline;
  assert.ok(fs.readFileSync('sw.js','utf8').includes('new URL(event.request.url).origin !== self.location.origin'),'service worker does not replace API failures with cached HTML');
  console.log('Translation service checks passed: full input, UTF-8 limits, decimals, cached retries, quota warnings, timeout/offline/network/invalid responses, rate limits and stale batch cancellation.');
 }
