@@ -43,6 +43,7 @@ jobs:
       fail-fast: false
       matrix:
         engine: [chromium, webkit]
+        group: [translation, learning, media]
     steps:
       - uses: actions/checkout@v6
       - uses: actions/setup-node@v6
@@ -52,165 +53,165 @@ jobs:
       - run: node "$RUNNER_TEMP/habla-browser/node_modules/playwright/cli.js" install --with-deps --only-shell ${{ matrix.engine }}
       - run: node --test tests/*.test.cjs
       - run: node tests/persistent-controls.browser.cjs
-        if: ${{ !cancelled() }}
+        if: ${{ !cancelled() && matrix.group == 'translation' }}
         env:
           HABLA_PLAYWRIGHT_MODULE: ${{ runner.temp }}/habla-browser/node_modules/playwright
           HABLA_BROWSER_ENGINE: ${{ matrix.engine }}
       - run: node tests/quick-lesson.browser.cjs
-        if: ${{ !cancelled() }}
+        if: ${{ !cancelled() && matrix.group == 'learning' }}
         env:
           HABLA_PLAYWRIGHT_MODULE: ${{ runner.temp }}/habla-browser/node_modules/playwright
           HABLA_BROWSER_ENGINE: ${{ matrix.engine }}
       - run: node tests/pending-feedback.browser.cjs
-        if: ${{ !cancelled() }}
+        if: ${{ !cancelled() && matrix.group == 'translation' }}
         env:
           HABLA_PLAYWRIGHT_MODULE: ${{ runner.temp }}/habla-browser/node_modules/playwright
           HABLA_BROWSER_ENGINE: ${{ matrix.engine }}
       - run: node tests/app-feedback.browser.cjs
-        if: ${{ !cancelled() && matrix.engine == 'chromium' }}
+        if: ${{ !cancelled() && matrix.group == 'translation' && matrix.engine == 'chromium' }}
         env:
           HABLA_PLAYWRIGHT_MODULE: ${{ runner.temp }}/habla-browser/node_modules/playwright
       - run: node tests/tutorial.browser.cjs
-        if: ${{ !cancelled() }}
+        if: ${{ !cancelled() && matrix.group == 'translation' }}
         env:
           HABLA_PLAYWRIGHT_MODULE: ${{ runner.temp }}/habla-browser/node_modules/playwright
           HABLA_BROWSER_ENGINE: ${{ matrix.engine }}
       - run: node tests/dictionary-recovery.browser.cjs
-        if: ${{ !cancelled() }}
+        if: ${{ !cancelled() && matrix.group == 'translation' }}
         env:
           HABLA_PLAYWRIGHT_MODULE: ${{ runner.temp }}/habla-browser/node_modules/playwright
           HABLA_BROWSER_ENGINE: ${{ matrix.engine }}
       - run: node tests/photo-translation.browser.cjs
-        if: ${{ !cancelled() }}
+        if: ${{ !cancelled() && matrix.group == 'media' }}
         env:
           HABLA_PLAYWRIGHT_MODULE: ${{ runner.temp }}/habla-browser/node_modules/playwright
           HABLA_BROWSER_ENGINE: ${{ matrix.engine }}
           HABLA_PHOTO_SCREENSHOT: ${{ runner.temp }}/photo-translation.png
       - uses: actions/upload-artifact@v4
-        if: always()
+        if: ${{ always() && matrix.group == 'media' }}
         with:
           name: photo-translation-${{ matrix.engine }}
           path: ${{ runner.temp }}/photo-translation.png
           if-no-files-found: ignore
       - run: node tests/face-to-face.browser.cjs
-        if: ${{ !cancelled() }}
+        if: ${{ !cancelled() && matrix.group == 'media' }}
         env:
           HABLA_PLAYWRIGHT_MODULE: ${{ runner.temp }}/habla-browser/node_modules/playwright
           HABLA_BROWSER_ENGINE: ${{ matrix.engine }}
       - run: node tests/image-translation.browser.cjs
-        if: ${{ !cancelled() }}
+        if: ${{ !cancelled() && matrix.group == 'media' }}
         env:
           HABLA_PLAYWRIGHT_MODULE: ${{ runner.temp }}/habla-browser/node_modules/playwright
           HABLA_BROWSER_ENGINE: ${{ matrix.engine }}
       - run: node tests/recording-import.browser.cjs
-        if: ${{ !cancelled() }}
+        if: ${{ !cancelled() && matrix.group == 'media' }}
         env:
           HABLA_PLAYWRIGHT_MODULE: ${{ runner.temp }}/habla-browser/node_modules/playwright
           HABLA_BROWSER_ENGINE: ${{ matrix.engine }}
       - run: node tests/lesson-actions.browser.cjs
-        if: ${{ !cancelled() }}
+        if: ${{ !cancelled() && matrix.group == 'learning' }}
         env:
           DEBUG: pw:browser
           HABLA_PLAYWRIGHT_MODULE: ${{ runner.temp }}/habla-browser/node_modules/playwright
           HABLA_BROWSER_ENGINE: ${{ matrix.engine }}
       - run: node tests/translation-actions.browser.cjs
-        if: ${{ !cancelled() }}
+        if: ${{ !cancelled() && matrix.group == 'translation' }}
         env:
           HABLA_PLAYWRIGHT_MODULE: ${{ runner.temp }}/habla-browser/node_modules/playwright
           HABLA_BROWSER_ENGINE: ${{ matrix.engine }}
       - run: node tests/translation-history.browser.cjs
-        if: ${{ !cancelled() }}
+        if: ${{ !cancelled() && matrix.group == 'translation' }}
         env:
           HABLA_PLAYWRIGHT_MODULE: ${{ runner.temp }}/habla-browser/node_modules/playwright
           HABLA_BROWSER_ENGINE: ${{ matrix.engine }}
       - run: node tests/music-workspace.browser.cjs
-        if: ${{ !cancelled() }}
+        if: ${{ !cancelled() && matrix.group == 'media' }}
         env:
           HABLA_PLAYWRIGHT_MODULE: ${{ runner.temp }}/habla-browser/node_modules/playwright
           HABLA_BROWSER_ENGINE: ${{ matrix.engine }}
       - run: node tests/expanded-player.browser.cjs
-        if: ${{ !cancelled() }}
+        if: ${{ !cancelled() && matrix.group == 'media' }}
         env:
           HABLA_PLAYWRIGHT_MODULE: ${{ runner.temp }}/habla-browser/node_modules/playwright
           HABLA_BROWSER_ENGINE: ${{ matrix.engine }}
       - run: node tests/caption-clearance.browser.cjs
-        if: ${{ !cancelled() }}
+        if: ${{ !cancelled() && matrix.group == 'media' }}
         env:
           HABLA_PLAYWRIGHT_MODULE: ${{ runner.temp }}/habla-browser/node_modules/playwright
           HABLA_BROWSER_ENGINE: ${{ matrix.engine }}
       - run: node tests/full-text-reader.browser.cjs
-        if: ${{ !cancelled() }}
+        if: ${{ !cancelled() && matrix.group == 'translation' }}
         env:
           HABLA_PLAYWRIGHT_MODULE: ${{ runner.temp }}/habla-browser/node_modules/playwright
           HABLA_BROWSER_ENGINE: ${{ matrix.engine }}
       - run: node tests/translation-copy.browser.cjs
-        if: ${{ !cancelled() }}
+        if: ${{ !cancelled() && matrix.group == 'translation' }}
         env:
           HABLA_PLAYWRIGHT_MODULE: ${{ runner.temp }}/habla-browser/node_modules/playwright
           HABLA_BROWSER_ENGINE: ${{ matrix.engine }}
       - run: node tests/person-languages.browser.cjs
-        if: ${{ !cancelled() }}
+        if: ${{ !cancelled() && matrix.group == 'translation' }}
         env:
           HABLA_PLAYWRIGHT_MODULE: ${{ runner.temp }}/habla-browser/node_modules/playwright
           HABLA_BROWSER_ENGINE: ${{ matrix.engine }}
       - run: node tests/music-song.browser.cjs
-        if: ${{ !cancelled() }}
+        if: ${{ !cancelled() && matrix.group == 'media' }}
         env:
           HABLA_PLAYWRIGHT_MODULE: ${{ runner.temp }}/habla-browser/node_modules/playwright
           HABLA_BROWSER_ENGINE: ${{ matrix.engine }}
           HABLA_VERIFY_REMOTE_AUDIO: '1'
       - run: node tests/places.browser.cjs
-        if: ${{ !cancelled() }}
+        if: ${{ !cancelled() && matrix.group == 'media' }}
         env:
           HABLA_PLAYWRIGHT_MODULE: ${{ runner.temp }}/habla-browser/node_modules/playwright
           HABLA_BROWSER_ENGINE: ${{ matrix.engine }}
       - run: node tests/conversation-profiles.browser.cjs
-        if: ${{ !cancelled() }}
+        if: ${{ !cancelled() && matrix.group == 'translation' }}
         env:
           HABLA_PLAYWRIGHT_MODULE: ${{ runner.temp }}/habla-browser/node_modules/playwright
           HABLA_BROWSER_ENGINE: ${{ matrix.engine }}
       - run: node tests/widget-deep-links.browser.cjs
-        if: ${{ !cancelled() }}
+        if: ${{ !cancelled() && matrix.group == 'translation' }}
         env:
           HABLA_PLAYWRIGHT_MODULE: ${{ runner.temp }}/habla-browser/node_modules/playwright
           HABLA_BROWSER_ENGINE: ${{ matrix.engine }}
       - run: node tests/tutorial-zoom.browser.cjs
-        if: ${{ !cancelled() && matrix.engine == 'chromium' }}
+        if: ${{ !cancelled() && matrix.group == 'translation' && matrix.engine == 'chromium' }}
         env:
           HABLA_PLAYWRIGHT_MODULE: ${{ runner.temp }}/habla-browser/node_modules/playwright
       - run: node tests/translator-microphone.browser.cjs
-        if: ${{ !cancelled() }}
+        if: ${{ !cancelled() && matrix.group == 'translation' }}
         env:
           HABLA_PLAYWRIGHT_MODULE: ${{ runner.temp }}/habla-browser/node_modules/playwright
           HABLA_NATIVE_SCRIPT: ${{ github.workspace }}/ios/HablaEcuador/NativeSpeech.js
           HABLA_BROWSER_ENGINE: ${{ matrix.engine }}
       # Verify the reported Copy interaction before the broader lesson suites.
       - run: node tests/language-community.browser.cjs
-        if: ${{ !cancelled() }}
+        if: ${{ !cancelled() && matrix.group == 'translation' }}
         env:
           HABLA_PLAYWRIGHT_MODULE: ${{ runner.temp }}/habla-browser/node_modules/playwright
           HABLA_BROWSER_ENGINE: ${{ matrix.engine }}
       - run: node tests/dictionary-practice.browser.cjs
-        if: ${{ !cancelled() }}
+        if: ${{ !cancelled() && matrix.group == 'learning' }}
         env:
           HABLA_PLAYWRIGHT_MODULE: ${{ runner.temp }}/habla-browser/node_modules/playwright
           HABLA_NATIVE_SCRIPT: ${{ github.workspace }}/ios/HablaEcuador/NativeSpeech.js
           HABLA_BROWSER_ENGINE: ${{ matrix.engine }}
       - run: node tests/dictionary-startup.browser.cjs
-        if: ${{ !cancelled() }}
+        if: ${{ !cancelled() && matrix.group == 'learning' }}
         env:
           DEBUG: pw:browser
           HABLA_PLAYWRIGHT_MODULE: ${{ runner.temp }}/habla-browser/node_modules/playwright
           HABLA_BROWSER_ENGINE: ${{ matrix.engine }}
       - run: node tests/bilingual-lesson.browser.cjs
-        if: ${{ !cancelled() }}
+        if: ${{ !cancelled() && matrix.group == 'learning' }}
         env:
           DEBUG: pw:browser
           HABLA_PLAYWRIGHT_MODULE: ${{ runner.temp }}/habla-browser/node_modules/playwright
           HABLA_NATIVE_SCRIPT: ${{ github.workspace }}/ios/HablaEcuador/NativeSpeech.js
           HABLA_BROWSER_ENGINE: ${{ matrix.engine }}
       - run: node tests/video-lesson.browser.cjs
-        if: ${{ !cancelled() }}
+        if: ${{ !cancelled() && matrix.group == 'learning' }}
         env:
           HABLA_PLAYWRIGHT_MODULE: ${{ runner.temp }}/habla-browser/node_modules/playwright
           HABLA_NATIVE_SCRIPT: ${{ github.workspace }}/ios/HablaEcuador/NativeSpeech.js

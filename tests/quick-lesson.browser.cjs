@@ -12,6 +12,7 @@ await page.route('**/*',route=>{const u=new URL(route.request().url()),f=path.jo
 await page.addInitScript(()=>{class Recognition{start(){window.testRecognition=this;}stop(){}abort(){}}window.SpeechRecognition=Recognition;});
 await page.addInitScript(() => window===window.top && localStorage.setItem("habla-tutorial-seen-v2","1"));
  await page.goto(origin+'/habla-ecuador/'+file+'?ui=en');
+ if(file==='translator.html')await page.waitForURL('**/index.html?**');
 await page.evaluate(()=>openView('translator-view'));
 await page.locator('#source-language-select').selectOption('en-US');
 await page.locator('#target-language-select').selectOption('es-EC');
