@@ -4,7 +4,7 @@ async function run(browser,entry){
  const context=await browser.newContext({viewport:{width:390,height:844},hasTouch:true,isMobile:true,serviceWorkers:'block'});
  const page=await context.newPage(),errors=[],cameraQueries=[];page.on('pageerror',e=>errors.push(e.message));
  await page.addInitScript(()=>{
-  localStorage.setItem('habla-tutorial-seen-v2','1');
+  window===window.top && localStorage.setItem('habla-tutorial-seen-v2','1');
   window.__cameraWords='The museum opens at nine.';window.__cameraCalls=[];window.__copies=[];window.__ocrCalls=0;window.__workers=0;window.__activeOcr=0;window.__maxOcr=0;window.__terminated=0;
   Object.defineProperty(navigator,'clipboard',{configurable:true,value:{writeText:async text=>window.__copies.push(text)}});
   Object.defineProperty(navigator,'mediaDevices',{configurable:true,value:{getUserMedia:async constraints=>{
@@ -54,8 +54,9 @@ async function run(browser,entry){
  const constraints=await page.evaluate(()=>__cameraCalls[0]);assert.equal(constraints.audio,false);assert.equal(constraints.video.facingMode.ideal,'environment');
  assert.ok(await labels.evaluateAll(items=>items.every(label=>label.scrollHeight<=label.clientHeight+1)),'labels fit the video');
  assert.equal(await labels.first().evaluate(el=>getComputedStyle(el).backgroundColor),'rgba(0, 0, 0, 0)');
- assert.equal(await labels.first().evaluate(el=>Number(getComputedStyle(el).opacity)),.65);
- await dialog.locator('[data-camera-opacity]').evaluate(input=>{input.value='35';input.dispatchEvent(new Event('input',{bubbles:true}));});assert.equal(await labels.first().evaluate(el=>Number(getComputedStyle(el).opacity)),.35);
+ // Motion hides stale positions until the next stable frame places the labels.
+ await page.waitForFunction(()=>Number(getComputedStyle(document.querySelector('#live-camera-translator .photo-translation-label')).opacity)===.65);
+ await dialog.locator('[data-camera-opacity]').evaluate(input=>{input.value='35';input.dispatchEvent(new Event('input',{bubbles:true}));});await page.waitForFunction(()=>Number(getComputedStyle(document.querySelector('#live-camera-translator .photo-translation-label')).opacity)===.35);
  await dialog.locator('[data-camera-opacity]').evaluate(input=>{input.value='65';input.dispatchEvent(new Event('input',{bubbles:true}));});
  if(process.env.HABLA_CAMERA_SCREENSHOT&&entry==='index.html')await page.screenshot({path:process.env.HABLA_CAMERA_SCREENSHOT});
  await page.evaluate(()=>{window.__sidewaysText=true;window.__cameraWords='Tickets are sold downstairs.';});

@@ -56,7 +56,7 @@ async function run(browser,file,width,height=844){
  });
  // Previous versions stored v1 when the invitation was dismissed.
  // This rollout should still display the actual tour once for those visitors.
- await page.addInitScript(()=>localStorage.setItem('habla-tutorial-seen-v1','1'));
+ await page.addInitScript(()=>{if(window===window.top)localStorage.setItem('habla-tutorial-seen-v1','1');});
  await page.goto(origin+'/habla-ecuador/'+file);
  await page.waitForSelector('#tutorial-overlay:not([hidden])');
  assert.equal(await page.locator('button[data-tutorial-open]').count(),1,'reopenable Help icon');

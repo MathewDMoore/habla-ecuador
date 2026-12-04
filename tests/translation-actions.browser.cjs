@@ -10,7 +10,7 @@ const origin='https://mathewdmoore.github.io',root=path.resolve(__dirname,'..');
    page.on('pageerror',e=>errors.push(e.message));
    await page.addInitScript(({native})=>{
     if(window!==window.top)return;
-    localStorage.setItem('habla-tutorial-seen-v2','1');
+    window===window.top && localStorage.setItem('habla-tutorial-seen-v2','1');
     window.__copied=[];window.__shared=[];window.__spoken=[];
     Object.defineProperty(navigator,'clipboard',{configurable:true,value:{writeText:async text=>window.__copied.push(text)}});
     Object.defineProperty(navigator,'share',{configurable:true,value:async data=>window.__shared.push(data)});

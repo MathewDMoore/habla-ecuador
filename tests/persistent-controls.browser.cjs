@@ -1,5 +1,5 @@
 const assert=require('node:assert/strict'),fs=require('fs'),path=require('path'),pw=require(process.env.HABLA_PLAYWRIGHT_MODULE||'playwright');
-(async()=>{const engine=process.env.HABLA_BROWSER_ENGINE||'webkit',b=await pw[engine].launch(engine==='chromium'?{args:['--no-sandbox']}:{});try{for(const file of ['index.html','translator.html']){const p=await b.newPage({viewport:{width:390,height:844},serviceWorkers:'block'});await p.addInitScript(()=>localStorage.setItem('habla-tutorial-seen-v2','1'));await p.route('**/*',r=>{const u=new URL(r.request().url()),f=path.join(__dirname,'..',u.pathname.replace('/habla-ecuador/',''));return u.origin==='https://mathewdmoore.github.io'&&fs.existsSync(f)&&fs.statSync(f).isFile()?r.fulfill({path:f}):r.abort();});await p.goto('https://mathewdmoore.github.io/habla-ecuador/'+file+'?start=translate');await p.waitForSelector('#translation-action-dock');
+(async()=>{const engine=process.env.HABLA_BROWSER_ENGINE||'webkit',b=await pw[engine].launch(engine==='chromium'?{args:['--no-sandbox']}:{});try{for(const file of ['index.html','translator.html']){const p=await b.newPage({viewport:{width:390,height:844},serviceWorkers:'block'});await p.addInitScript(()=>window===window.top && localStorage.setItem('habla-tutorial-seen-v2','1'));await p.route('**/*',r=>{const u=new URL(r.request().url()),f=path.join(__dirname,'..',u.pathname.replace('/habla-ecuador/',''));return u.origin==='https://mathewdmoore.github.io'&&fs.existsSync(f)&&fs.statSync(f).isFile()?r.fulfill({path:f}):r.abort();});await p.goto('https://mathewdmoore.github.io/habla-ecuador/'+file+'?start=translate');await p.waitForSelector('#translation-action-dock');
 for(const id of ['copy-result','hear-result','share-result','translation-full-text']){assert.equal(await p.locator('#'+id).isVisible(),true);assert.equal(await p.locator('#'+id).isDisabled(),true);}
 let requests=0;
 await p.route('https://api.mymemory.translated.net/**',route=>{
@@ -13,6 +13,8 @@ assert.equal(await retry.isVisible(),false,'the retry control is reserved for fa
 await p.locator('#translator-input').fill('The window is open');
 await retry.waitFor({state:'visible'});
 assert.equal(requests,1,'typing starts translation without a button press');
+assert.match(await p.locator('#translation-action-dock > [role=status]:visible').textContent(),/service rejected|Service response/i,'retry dock explains the actual failure');
+assert.match(await p.locator('#translation-action-dock > [role=status]:visible').textContent(),/Unavailable/,'service detail is visible beside retry');
 await retry.click();
 await p.waitForFunction(()=>document.querySelector('#natural-result').textContent==='La ventana está abierta');
 assert.equal(requests,2,'retry starts another request');

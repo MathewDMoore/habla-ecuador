@@ -102,7 +102,7 @@ const phrases = [
   { en:"I was cleared to go back to work today with no limitations, but I convinced the doctor to give me another week to recover.", es:"Hoy me autorizaron a volver al trabajo sin restricciones, pero convencí al doctor de que me diera una semana más para recuperarme.", natural:"Hoy me dieron el alta para volver al trabajo sin restricciones, pero convencí al doctor de que me diera una semana más para recuperarme.", note:"Me dieron el alta is natural for medical clearance. Para recuperarme sounds more idiomatic than a literal translation of healing time.", register:"Medical/work · neutral Ecuador", keys:["hoy me dieron el alta","me autorizaron a volver al trabajo"] },
 ];
 
-const APP_VERSION = "0.27.64 · build 275";
+const APP_VERSION = "0.27.65 · build 276";
 
 const TRANSLATOR_LANGUAGES = {
   "en-US": {label:"U.S. English", family:"en", voice:"en-US"},
@@ -4231,7 +4231,7 @@ async function renderTranslation({allowImported=false, allowMusic=false}={}) {
   }
   if (!phrase) {
     const embeddedSlang = autoMusic ? {text:sourceText,entries:[]} : prepareEmbeddedEcuadorianSlang(sourceText,direction);
-    const onDevice = Boolean((allowImported&&wholeDocumentTools?.usesDevice())
+    let onDevice = Boolean((allowImported&&wholeDocumentTools?.usesDevice())
       || (typeof HablaOffline !== "undefined" && HablaOffline.shouldUse()));
     result.hidden = false;
     missing.hidden = true;
@@ -4249,8 +4249,21 @@ async function renderTranslation({allowImported=false, allowMusic=false}={}) {
     try {
       const inputType=importedDocument?.kind==='image'?'image':musicInput?'music':undefined;
       let providerAlternatives = [];
-      const translated = await requestGeneralTranslation(embeddedSlang.text,direction,{isCurrent:current,onDevice,inputType,
-        receiveAlternatives:embeddedSlang.text === sourceText ? choices => { providerAlternatives = choices; } : undefined});
+      const options={isCurrent:current,onDevice,inputType,
+        receiveAlternatives:embeddedSlang.text === sourceText ? choices => { providerAlternatives = choices; } : undefined};
+      let translated;
+      try {
+        translated = await requestGeneralTranslation(embeddedSlang.text,direction,options);
+      } catch (error) {
+        // A validated local pack can recover an unavailable online service.
+        // Never reverse this fallback: on-device-only text stays on device.
+        const recoverable=["network","timeout","quota","rate_limit","service","invalid_response"].includes(error?.code);
+        if(onDevice || !current() || !recoverable || typeof HablaOffline === "undefined" || !HablaOffline.ready)throw error;
+        onDevice=true;
+        providerAlternatives=[];
+        $("#usage-note").textContent="Online translation unavailable; translating with the validated offline pack. / Servicio no disponible; traduciendo con el paquete sin conexión validado.";
+        translated=await requestGeneralTranslation(embeddedSlang.text,direction,{...options,onDevice:true,receiveAlternatives:undefined});
+      }
       if (!current()) return;
       if (!autoMusic && translated.trim().toLowerCase() === sourceText.toLowerCase()) {
         const elsewhere=HablaSpanishContext.dictionaryMeanings(sourceText,requestContext);
@@ -7183,7 +7196,7 @@ function init() {
       HablaTutorial.bind({navigate:openView,launchQuery}));
   }
   const updateRegistration = "serviceWorker" in navigator
-    ? navigator.serviceWorker.register("sw.js?v=275", {updateViaCache:"none"}).catch(() => null)
+    ? navigator.serviceWorker.register("sw.js?v=276", {updateViaCache:"none"}).catch(() => null)
     : Promise.resolve(null);
   if(typeof HablaUpdates!=="undefined") HablaUpdates.start({version:APP_VERSION,registration:updateRegistration,isProtected:()=>Boolean(
     recognition || activeRecognitionButton || dictionaryPracticeSession || lessonStep > 1 || musicListening || musicCapturedText || musicPassages.length

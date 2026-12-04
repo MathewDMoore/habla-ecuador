@@ -19,7 +19,7 @@ const routes = [['translate','translator-view'],['practice','lesson-view'],['dic
     if(u.origin===origin&&u.pathname.startsWith('/habla-ecuador/')&&file.startsWith(root+path.sep)&&fs.existsSync(file)&&fs.statSync(file).isFile())return req.fulfill({path:file});
     return req.abort();
    });
-   await page.addInitScript(()=>localStorage.setItem('habla-tutorial-seen-v2','1'));
+   await page.addInitScript(()=>window===window.top && localStorage.setItem('habla-tutorial-seen-v2','1'));
    await page.goto(origin+'/habla-ecuador/index.html?start='+route);
    await page.waitForFunction(view=>document.getElementById(view)?.classList.contains('active'),view);
    assert.equal(await page.locator('.view.active').getAttribute('id'),view,route+' route');
@@ -36,7 +36,7 @@ const routes = [['translate','translator-view'],['practice','lesson-view'],['dic
    if(u.origin===origin&&u.pathname.startsWith('/habla-ecuador/')&&file.startsWith(root+path.sep)&&fs.existsSync(file)&&fs.statSync(file).isFile())return req.fulfill({path:file});
    return req.abort();
   });
-  await page.addInitScript(()=>localStorage.setItem('habla-tutorial-seen-v2','1'));
+  await page.addInitScript(()=>window===window.top && localStorage.setItem('habla-tutorial-seen-v2','1'));
   await page.goto(origin+'/habla-ecuador/index.html?tour=1');
   await page.waitForSelector('#tutorial-overlay:not([hidden])');
   assert.equal(await page.locator('#tutorial-title').textContent(),'Welcome to Habla Ecuador');
