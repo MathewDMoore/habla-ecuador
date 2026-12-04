@@ -54,6 +54,8 @@ async function run(browser,entry){
  const constraints=await page.evaluate(()=>__cameraCalls[0]);assert.equal(constraints.audio,false);assert.equal(constraints.video.facingMode.ideal,'environment');
  assert.ok(await labels.evaluateAll(items=>items.every(label=>label.scrollHeight<=label.clientHeight+1)),'labels fit the video');
  assert.equal(await labels.first().evaluate(el=>getComputedStyle(el).backgroundColor),'rgba(0, 0, 0, 0)');
+ // Motion hides stale positions until the next stable frame places the labels.
+ await page.waitForFunction(()=>Number(getComputedStyle(document.querySelector('#live-camera-translator .photo-translation-label')).opacity)===.65);
  assert.equal(await labels.first().evaluate(el=>Number(getComputedStyle(el).opacity)),.65);
  await dialog.locator('[data-camera-opacity]').evaluate(input=>{input.value='35';input.dispatchEvent(new Event('input',{bubbles:true}));});assert.equal(await labels.first().evaluate(el=>Number(getComputedStyle(el).opacity)),.35);
  await dialog.locator('[data-camera-opacity]').evaluate(input=>{input.value='65';input.dispatchEvent(new Event('input',{bubbles:true}));});
