@@ -315,6 +315,6 @@ const HablaOffline = (() => {
       }
     } else if (enabled) status("On-device mode requested, but the pack is incomplete. Download and validate it first. Your text will not be sent online in this mode.");
   }
-  return {reportOnlineSuccess(){onlineConfirmed=true;updateModeBadge();}, reportOnlineFailure(){onlineConfirmed=false;updateModeBadge();}, get busy(){return installing || Boolean(validating) || pending.size > 0;}, get ready(){return ready;}, get repairNeeded(){return repairNeeded;}, canPrepare:()=>!supportProblem(), prepare, bind, shouldUse, translate, checkPack, pruneObsoleteModelFiles, RUNTIME, RUNTIME_CACHE, MODEL_CACHE, MODELS, FILES};
+  return {reportOnlineSuccess(){onlineConfirmed=true;updateModeBadge();}, reportOnlineFailure(){onlineConfirmed=false;updateModeBadge();}, get busy(){return installing || Boolean(validating) || pending.size > 0;}, get ready(){return ready;}, get repairNeeded(){return repairNeeded;}, get onDeviceOnly(){return enabled;}, canPrepare:()=>!supportProblem(), prepare, bind, shouldUse, translate, checkPack, pruneObsoleteModelFiles, RUNTIME, RUNTIME_CACHE, MODEL_CACHE, MODELS, FILES};
 })();
 

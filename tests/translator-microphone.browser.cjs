@@ -164,6 +164,11 @@ async function run(browser,file,width,native){
   await page.locator('#native-empty-translation').waitFor({state:'visible'});
   await page.locator('#source-language-select').selectOption('es-BO');
   await page.locator('#target-language-select').selectOption('en-US');
+  await page.evaluate(()=>{
+   const checkbox=document.querySelector('#offline-use');
+   checkbox.checked=true;
+   checkbox.dispatchEvent(new Event('change',{bubbles:true}));
+  });
   const phrase='Poco a poco se llega lejos';
   let requests=0;
   await page.route('https://api.mymemory.translated.net/**',route=>{
@@ -180,7 +185,20 @@ async function run(browser,file,width,native){
    __hablaNativeSpeech({id,type:'result',text:'',final:true});
    __hablaNativeSpeech({id,type:'end'});
   },{id:bolivianSession,phrase});
+  const offlineSettings=page.locator('#open-offline-settings');
+  await offlineSettings.waitFor({state:'visible'});
+  assert.match(await page.locator('#no-result p').textContent(),/On-device only is enabled/);
+  assert.equal(requests,0,'on-device only sends no text online when the pack is missing');
+  await offlineSettings.click();
+  const localOnly=page.locator('#offline-use');
+  assert.equal(await localOnly.isVisible(),true,'the error opens the privacy setting');
+  assert.equal(await localOnly.isChecked(),true,'opening settings never changes privacy');
+  await localOnly.uncheck();
+  assert.equal(requests,0,'changing the preference still requires a deliberate retry');
+  await page.locator('#retry-translation').click();
   await page.locator('#retry-translation').waitFor({state:'visible'});
+  await page.waitForFunction(()=>document.querySelector('#no-result').dataset.translationError==='service');
+  assert.equal(await offlineSettings.isVisible(),false,'generic service failures do not show offline settings');
   assert.equal(await page.locator('#native-empty-translation').isVisible(),false,'the native placeholder cannot hide a failed request');
   assert.equal(await page.locator('#translator-input').inputValue(),phrase);
   await page.locator('#retry-translation').click();

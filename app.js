@@ -3211,7 +3211,7 @@ function translationErrorMessage(error) {
     timeout:["The translation service took too long.", "Tap Retry translation. Completed segments will be reused while this page is open."],
     offline:["You appear to be offline.", "New text can be translated offline after downloading the pack. Your source text is preserved."],
     offline_unsupported:["This browser cannot store or run the offline pack.", "Open Habla in Safari to download the pack. On-device only keeps your text off the online service."],
-    offline_pack:["Download the offline pack first.", "Connect, tap Download offline pack, and keep the page open until it is ready. On-device mode never sends your text to the online service."],
+    offline_pack:["The offline pack is unavailable.", "Connect to the internet and retry, or open Offline translation to download or validate the pack. Your source text is preserved."],
     offline_engine:["On-device translation could not finish.", "Your source text is preserved. Open Offline translation to check or repair the pack, then retry. On-device only never falls back to the online service."],
     network:["The translation service could not be reached.", "The browser did not receive a response. This may be a connection or access problem; a daily quota has not been confirmed. Tap Retry translation when connected."],
     invalid_response:["The service returned an unreadable response.", "Tap Retry translation. Your source text is preserved."],
@@ -3219,6 +3219,16 @@ function translationErrorMessage(error) {
     request_limit:["The service rejected a translation segment.", "Use a shorter section and retry. Your source text is preserved."],
     service:["The service rejected this translation.", "Retry later. Your source text is preserved."]
   };
+  if (error?.code === "offline_pack") {
+    if (typeof HablaOffline !== "undefined" && HablaOffline.onDeviceOnly) return {
+      title:"On-device only is enabled, but the offline pack is unavailable.",
+      help:"Open Offline translation to download or validate the pack. To use the online service instead, turn off On-device only and retry. This sends your source text to MyMemory."
+    };
+    if (typeof navigator !== "undefined" && navigator.onLine === false) return {
+      title:"Habla reports no connection and the offline pack is unavailable.",
+      help:"Reconnect and retry. For offline translation, download or validate the pack when connected. Your source text is preserved."
+    };
+  }
   const [title, help] = messages[error?.code] || messages.service;
   const detail = ["quota","rate_limit","service","request_limit","offline_engine"].includes(error?.code)
     ? String(error.message || "").replace(/https?:\/\/\S+/g,"[service link]").slice(0,240) : "";
