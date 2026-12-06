@@ -3008,6 +3008,11 @@ function startInputMicrophone({append=false}={}) {
   const label=languageLabel(sourceLanguage);
   const priorText=append ? ($("#translator-input")?.value || "") : "";
   let receivedWords=false,failed=false;
+  const translateDraft = () => {
+    translatorDictationNeedsReview = false;
+    setTranslatorMicFeedback("Translating this draft automatically. Recognition may be incomplete; check the words or use Add missing words. / Traduciendo este borrador automáticamente. El dictado puede estar incompleto; revisa el texto o añade palabras.",false,true);
+    renderTranslation();
+  };
   setTranslatorMicFeedback("Starting microphone… " + label);
   startListening({way:direction,lang:locale,button,
     onStart:()=>setTranslatorMicFeedback("Microphone started. Speak clearly, then tap again to finish."),
@@ -3019,7 +3024,11 @@ function startInputMicrophone({append=false}={}) {
       setTranslatorMicFeedback(recognitionErrorMessage(error),false,true);
     },
     onEnd:()=>{
-      if (!receivedWords && !failed) {
+      if (receivedWords && translatorDictationNeedsReview) {
+        // An empty last recognition update can leave the last visible words
+        // in the editor without a committed transcript.
+        translateDraft();
+      } else if (!receivedWords && !failed) {
         setTranslatorMicFeedback("No words recognized. Existing words are preserved. Try again or use keyboard dictation.",false,true);
         if(append) $("#translator-input").value=priorText;
       }
@@ -3046,10 +3055,7 @@ function startInputMicrophone({append=false}={}) {
       } else if (metadata.provisional) {
         // Translate an ended session automatically, retaining its uncertainty
         // and the editable original rather than requiring a confirmation tap.
-        translationRequest += 1;
-        translatorDictationNeedsReview = false;
-        setTranslatorMicFeedback("Translating this draft automatically. Recognition may be incomplete; check the words or use Add missing words. / Traduciendo este borrador automáticamente. El dictado puede estar incompleto; revisa el texto o añade palabras.",false,true);
-        renderTranslation();
+        translateDraft();
       } else {
         translatorDictationNeedsReview = false;
         setTranslatorMicFeedback("Recognized words received. Check for missing or changed words. Use Add missing words to continue.");

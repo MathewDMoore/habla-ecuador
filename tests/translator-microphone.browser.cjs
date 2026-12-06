@@ -1,5 +1,5 @@
 // Touch-target regression for the translator microphone; speech results are synthetic.
-// Never records audio, contacts external services, or submits a translation request.
+// Never records audio or contacts external services. The failure test mocks the provider.
 const assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path');
 const playwright=require(process.env.HABLA_PLAYWRIGHT_MODULE||'playwright');
 const root=path.resolve(__dirname,'..'),origin='https://mathewdmoore.github.io';
@@ -158,6 +158,35 @@ async function run(browser,file,width,native){
  await page.evaluate(({native,id})=>{
   if(native)__hablaNativeSpeech({id,type:'end'});else testRecognition.onend?.();
  },{native,id:restartedId});
+ if(native){
+  // Use the real renderer for the installed-app layout reported on iPhone.
+  await page.reload();
+  await page.locator('#native-empty-translation').waitFor({state:'visible'});
+  await page.locator('#source-language-select').selectOption('es-BO');
+  await page.locator('#target-language-select').selectOption('en-US');
+  const phrase='Poco a poco se llega lejos';
+  let requests=0;
+  await page.route('https://api.mymemory.translated.net/**',route=>{
+   assert.equal(new URL(route.request().url()).searchParams.get('q'),phrase);
+   requests++;
+   return requests===1
+    ? route.fulfill({status:503,json:{responseStatus:503,responseDetails:'Unavailable'}})
+    : route.fulfill({json:{responseStatus:200,responseData:{translatedText:'Slow and steady wins the race.'}}});
+  });
+  await page.locator('#input-mic').click();
+  const bolivianSession=await page.evaluate(()=>testMessages.find(item=>item.action==='start').id);
+  await page.evaluate(({id,phrase})=>{
+   __hablaNativeSpeech({id,type:'result',text:phrase,final:false});
+   __hablaNativeSpeech({id,type:'result',text:'',final:true});
+   __hablaNativeSpeech({id,type:'end'});
+  },{id:bolivianSession,phrase});
+  await page.locator('#retry-translation').waitFor({state:'visible'});
+  assert.equal(await page.locator('#native-empty-translation').isVisible(),false,'the native placeholder cannot hide a failed request');
+  assert.equal(await page.locator('#translator-input').inputValue(),phrase);
+  await page.locator('#retry-translation').click();
+  await page.waitForFunction(()=>document.querySelector('#natural-result').textContent==='Slow and steady wins the race.');
+  assert.equal(requests,2);
+ }
  assert.deepEqual(errors,[],'no page JS errors during tap and recognition flow');
  await context.close();
  console.log(`${file} ${width}px ${native?'native bridge':'web'}: independent mic target, exact one-tap start, locale, transcription and retry passed`);

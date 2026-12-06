@@ -61,6 +61,20 @@ test('Ended native drafts translate automatically while retaining the incomplete
  assert.equal(el('#translator-mic-confirm').hidden,true,'no confirmation tap required');
  assert.match(el('#translator-mic-status').textContent,/incomplete/);
 });
+test('An empty final recognition update still translates the visible Bolivian Spanish draft',()=>{
+ const {el,sessions,run}=setup();
+ const phrase='Poco a poco se llega lejos';
+ run('sourceLanguage="es-BO";targetLanguage="en-US";syncLanguagePair();startInputMicrophone()');
+ emit(sessions[0],phrase);
+ emit(sessions[0],'',{final:true});
+ assert.equal(el('#translator-input').value,phrase);
+ assert.equal(run('translatorDictationNeedsReview'),true);
+ sessions[0].onend?.();
+ assert.equal(el('#translator-input').value,phrase);
+ assert.equal(run('translatorDictationNeedsReview'),false);
+ assert.equal(run('translationCount'),1);
+ assert.match(el('#translator-mic-status').textContent,/Recognition may be incomplete/);
+});
 test('Empty continuation keeps existing words and unrelated dictation defaults to replace',()=>{
  const {el,sessions,run}=setup();
  el('#translator-input').value='Existing source';
