@@ -69,12 +69,21 @@ const HablaOffline = (() => {
   // The model pack contains public, version-pinned files only, not user text.
   const modelFiles=()=>Object.values(MODELS).flatMap(model =>
     FILES.map(file=>`https://huggingface.co/${model.id}/resolve/${model.revision}/${file}`));
-  async function checkPack() {
-    if (!globalThis.caches) return false;
+  async function inspectPack(includeObsolete=false) {
+    const modelUrls = modelFiles();
+    const total = RUNTIME.length + modelUrls.length;
+    if (!globalThis.caches) return {cached:0,total,obsolete:false};
     const runtime = await caches.open(RUNTIME_CACHE), models = await caches.open(MODEL_CACHE);
     const responses = await Promise.all([...RUNTIME.map(url => runtime.match(url)),
-      ...modelFiles().map(url => models.match(url))]);
-    return responses.every(response => response?.ok);
+      ...modelUrls.map(url => models.match(url))]);
+    const cached = responses.filter(response => response?.ok).length;
+    const obsolete = includeObsolete && cached < total && typeof models.keys === "function"
+      && (await models.keys()).some(isObsoleteModelFile);
+    return {cached,total,obsolete};
+  }
+  async function checkPack() {
+    const {cached,total} = await inspectPack();
+    return cached === total;
   }
   // The previous release cached upstream v3 model exports under the same
   // cache name. A newer compatible pack can exceed iPhone storage if we keep
@@ -85,15 +94,17 @@ const HablaOffline = (() => {
     "Xenova/opus-mt-en-es/resolve/4b002a4c7edd54a7ced58877258b87f7efd3f892/",
     "Xenova/opus-mt-es-en/resolve/eadfd7c658a9d8929ac3b8e996b68a68e2c7d480/"
   ];
+  function isObsoleteModelFile(request) {
+    const url=typeof request==="string"?request:request.url;
+    return OBSOLETE_REVISIONS.some(revision=>url.startsWith("https://huggingface.co/"+revision));
+  }
   async function pruneObsoleteModelFiles() {
     if (navigator.onLine === false) return 0;
     const modelCache=await caches.open(MODEL_CACHE);
     if (typeof modelCache.keys!=="function") return 0;
     let removed=0;
     for (const request of await modelCache.keys()) {
-      const url=typeof request==="string"?request:request.url;
-      if (!OBSOLETE_REVISIONS.some(revision=>url.startsWith("https://huggingface.co/"+revision))) continue;
-      if (await modelCache.delete(request)) removed++;
+      if (isObsoleteModelFile(request) && await modelCache.delete(request)) removed++;
     }
     if (removed) status(`Removed ${removed} incompatible public model files to free space. Saved translations and remaining downloads were kept.`);
     return removed;
@@ -295,9 +306,13 @@ const HablaOffline = (() => {
     });
     const problem=supportProblem();
     if (problem) {button.disabled=true;button.textContent="Offline pack unavailable here";status(problem);return;}
-    let downloaded=false;
-    try {downloaded=await checkPack();} catch {}
-    if (downloaded) {
+    let pack;
+    try {pack=await inspectPack(true);}
+    catch {
+      status("Habla could not read offline storage. Reopen this copy of Habla and try again.");
+      return;
+    }
+    if (pack.cached === pack.total) {
       button.textContent="Validate offline pack";
       // Reuse retained files automatically, including after a cold app launch.
       // A denied persistence request never discards the pack.
@@ -313,7 +328,13 @@ const HablaOffline = (() => {
         button.disabled=false;
         button.textContent=repairNeeded ? "Repair offline pack" : ready ? "Validate offline pack" : "Download / validate offline pack";
       }
-    } else if (enabled) status("On-device mode requested, but the pack is incomplete. Download and validate it first. Your text will not be sent online in this mode.");
+    } else if (pack.obsolete || pack.cached || enabled) {
+      button.textContent=pack.obsolete ? "Update offline pack" : pack.cached ? "Resume offline pack" : "Download offline pack";
+      const previous=pack.obsolete ? "Files from an older offline pack are still here. This version needs updated model files. " : "";
+      const retained=pack.cached ? " Compatible files are kept when you continue." : "";
+      const privacy=enabled ? " On-device only is enabled." : "";
+      status(`${previous}${pack.cached} of ${pack.total} required offline files are available in this copy of Habla. Tap ${button.textContent} while connected.${retained}${privacy}`);
+    }
   }
   return {reportOnlineSuccess(){onlineConfirmed=true;updateModeBadge();}, reportOnlineFailure(){onlineConfirmed=false;updateModeBadge();}, get busy(){return installing || Boolean(validating) || pending.size > 0;}, get ready(){return ready;}, get repairNeeded(){return repairNeeded;}, get onDeviceOnly(){return enabled;}, canPrepare:()=>!supportProblem(), prepare, bind, shouldUse, translate, checkPack, pruneObsoleteModelFiles, RUNTIME, RUNTIME_CACHE, MODEL_CACHE, MODELS, FILES};
 })();
