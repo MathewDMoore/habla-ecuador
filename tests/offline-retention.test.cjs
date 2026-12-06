@@ -39,6 +39,12 @@ async function main(){
  assert.equal(failed.messages.filter(m=>m.type==='install').length,0);
  await assert.rejects(failed.run('HablaOffline.translate("Private words","ec-en")'),e=>e.code==='offline_engine');
  assert.equal(failed.run('HablaOffline.shouldUse()'),true);
+ const unreadable=harness(true,h.saved);
+ unreadable.run('caches.open=async()=>{throw new Error("Unavailable storage");}');
+ await unreadable.run('HablaOffline.bind()');
+ assert.match(unreadable.node('#offline-status').textContent,/could not read offline storage/);
+ assert.equal(unreadable.run('HablaOffline.shouldUse()'),true);
+ assert.equal(unreadable.messages.length,0);
  console.log('PASS: retained pack auto-validation, persistence request, cold-launch translation wait, no redownload, explicit engine failure and local-mode retention.');
 }
 main().catch(error=>{console.error(error);process.exitCode=1;});

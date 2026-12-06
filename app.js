@@ -102,7 +102,7 @@ const phrases = [
   { en:"I was cleared to go back to work today with no limitations, but I convinced the doctor to give me another week to recover.", es:"Hoy me autorizaron a volver al trabajo sin restricciones, pero convencí al doctor de que me diera una semana más para recuperarme.", natural:"Hoy me dieron el alta para volver al trabajo sin restricciones, pero convencí al doctor de que me diera una semana más para recuperarme.", note:"Me dieron el alta is natural for medical clearance. Para recuperarme sounds more idiomatic than a literal translation of healing time.", register:"Medical/work · neutral Ecuador", keys:["hoy me dieron el alta","me autorizaron a volver al trabajo"] },
 ];
 
-const APP_VERSION = "0.27.65 · build 276";
+const APP_VERSION = "0.27.66 · build 277";
 
 const TRANSLATOR_LANGUAGES = {
   "en-US": {label:"U.S. English", family:"en", voice:"en-US"},
@@ -3008,6 +3008,11 @@ function startInputMicrophone({append=false}={}) {
   const label=languageLabel(sourceLanguage);
   const priorText=append ? ($("#translator-input")?.value || "") : "";
   let receivedWords=false,failed=false;
+  const translateDraft = () => {
+    translatorDictationNeedsReview = false;
+    setTranslatorMicFeedback("Translating this draft automatically. Recognition may be incomplete; check the words or use Add missing words. / Traduciendo este borrador automáticamente. El dictado puede estar incompleto; revisa el texto o añade palabras.",false,true);
+    renderTranslation();
+  };
   setTranslatorMicFeedback("Starting microphone… " + label);
   startListening({way:direction,lang:locale,button,
     onStart:()=>setTranslatorMicFeedback("Microphone started. Speak clearly, then tap again to finish."),
@@ -3019,7 +3024,11 @@ function startInputMicrophone({append=false}={}) {
       setTranslatorMicFeedback(recognitionErrorMessage(error),false,true);
     },
     onEnd:()=>{
-      if (!receivedWords && !failed) {
+      if (receivedWords && translatorDictationNeedsReview) {
+        // An empty last recognition update can leave the last visible words
+        // in the editor without a committed transcript.
+        translateDraft();
+      } else if (!receivedWords && !failed) {
         setTranslatorMicFeedback("No words recognized. Existing words are preserved. Try again or use keyboard dictation.",false,true);
         if(append) $("#translator-input").value=priorText;
       }
@@ -3046,10 +3055,7 @@ function startInputMicrophone({append=false}={}) {
       } else if (metadata.provisional) {
         // Translate an ended session automatically, retaining its uncertainty
         // and the editable original rather than requiring a confirmation tap.
-        translationRequest += 1;
-        translatorDictationNeedsReview = false;
-        setTranslatorMicFeedback("Translating this draft automatically. Recognition may be incomplete; check the words or use Add missing words. / Traduciendo este borrador automáticamente. El dictado puede estar incompleto; revisa el texto o añade palabras.",false,true);
-        renderTranslation();
+        translateDraft();
       } else {
         translatorDictationNeedsReview = false;
         setTranslatorMicFeedback("Recognized words received. Check for missing or changed words. Use Add missing words to continue.");
@@ -3205,14 +3211,24 @@ function translationErrorMessage(error) {
     timeout:["The translation service took too long.", "Tap Retry translation. Completed segments will be reused while this page is open."],
     offline:["You appear to be offline.", "New text can be translated offline after downloading the pack. Your source text is preserved."],
     offline_unsupported:["This browser cannot store or run the offline pack.", "Open Habla in Safari to download the pack. On-device only keeps your text off the online service."],
-    offline_pack:["Download the offline pack first.", "Connect, tap Download offline pack, and keep the page open until it is ready. On-device mode never sends your text to the online service."],
-    offline_engine:["On-device translation could not finish.", "Your source text is preserved. Retry with a shorter section; reload if the device ran out of memory. No online service was used."],
+    offline_pack:["The offline pack is unavailable.", "Connect to the internet and retry, or open Offline translation to download or validate the pack. Your source text is preserved."],
+    offline_engine:["On-device translation could not finish.", "Your source text is preserved. Open Offline translation to check or repair the pack, then retry. On-device only never falls back to the online service."],
     network:["The translation service could not be reached.", "The browser did not receive a response. This may be a connection or access problem; a daily quota has not been confirmed. Tap Retry translation when connected."],
     invalid_response:["The service returned an unreadable response.", "Tap Retry translation. Your source text is preserved."],
     unreliable_response:["The translation result looks unreliable.", "The engine returned texting shorthand in place of ordinary wording. Habla kept your source text and did not invent a replacement. Retry or consult the regional dictionary."],
     request_limit:["The service rejected a translation segment.", "Use a shorter section and retry. Your source text is preserved."],
     service:["The service rejected this translation.", "Retry later. Your source text is preserved."]
   };
+  if (error?.code === "offline_pack") {
+    if (typeof HablaOffline !== "undefined" && HablaOffline.onDeviceOnly) return {
+      title:"On-device only is enabled, but the offline pack is unavailable.",
+      help:"Open Offline translation to download or validate the pack. To use the online service instead, turn off On-device only and retry. This sends your source text to MyMemory."
+    };
+    if (typeof navigator !== "undefined" && navigator.onLine === false) return {
+      title:"Habla reports no connection and the offline pack is unavailable.",
+      help:"Reconnect and retry. For offline translation, download or validate the pack when connected. Your source text is preserved."
+    };
+  }
   const [title, help] = messages[error?.code] || messages.service;
   const detail = ["quota","rate_limit","service","request_limit","offline_engine"].includes(error?.code)
     ? String(error.message || "").replace(/https?:\/\/\S+/g,"[service link]").slice(0,240) : "";
@@ -4233,6 +4249,7 @@ async function renderTranslation({allowImported=false, allowMusic=false}={}) {
     const embeddedSlang = autoMusic ? {text:sourceText,entries:[]} : prepareEmbeddedEcuadorianSlang(sourceText,direction);
     let onDevice = Boolean((allowImported&&wholeDocumentTools?.usesDevice())
       || (typeof HablaOffline !== "undefined" && HablaOffline.shouldUse()));
+    let usedOfflineRecovery = false;
     result.hidden = false;
     missing.hidden = true;
     $("#translation-result .result-label").textContent = translationPurpose === "academic"
@@ -4257,9 +4274,10 @@ async function renderTranslation({allowImported=false, allowMusic=false}={}) {
       } catch (error) {
         // A validated local pack can recover an unavailable online service.
         // Never reverse this fallback: on-device-only text stays on device.
-        const recoverable=["network","timeout","quota","rate_limit","service","invalid_response"].includes(error?.code);
+        const recoverable=["offline","network","timeout","quota","rate_limit","service","invalid_response"].includes(error?.code);
         if(onDevice || !current() || !recoverable || typeof HablaOffline === "undefined" || !HablaOffline.ready)throw error;
         onDevice=true;
+        usedOfflineRecovery=true;
         providerAlternatives=[];
         $("#usage-note").textContent="Online translation unavailable; translating with the validated offline pack. / Servicio no disponible; traduciendo con el paquete sin conexión validado.";
         translated=await requestGeneralTranslation(embeddedSlang.text,direction,{...options,onDevice:true,receiveAlternatives:undefined});
@@ -4359,7 +4377,9 @@ async function renderTranslation({allowImported=false, allowMusic=false}={}) {
       }
       if (onDevice && !gestureMeaning && !regionalIdiom?.preferIdiomatic && !referenceMatch && !localVulgarity && !localIndifference && !documentedInsult && !wordMeanings.length) {
         $("#literal-result").textContent += " · On-device machine draft";
-        $("#usage-note").innerHTML += "<p>Translated on this device without the online service. Review regional wording and research terminology.</p>";
+        $("#usage-note").innerHTML += usedOfflineRecovery
+          ? "<p>The online service was attempted but could not finish. This draft was completed on this device. Review regional wording and research terminology.</p>"
+          : "<p>Translated on this device without the online service. Review regional wording and research terminology.</p>";
       }
     } catch (error) {
       if (!current()) return;
@@ -4371,7 +4391,13 @@ async function renderTranslation({allowImported=false, allowMusic=false}={}) {
       lastCompletedTranslation = null;
       const message = translationErrorMessage(error);
       $("#no-result p").textContent = message.title;
-      $("#no-result small").textContent = message.help;
+      const repairNeeded = onDevice && typeof HablaOffline !== "undefined" && HablaOffline.repairNeeded;
+      $("#no-result small").textContent = (usedOfflineRecovery
+        ? "The online service failed, and on-device recovery could not finish. " : "") + (repairNeeded
+        ? "Repair the offline pack while connected, then retry. On-device only keeps your text off the online service. Your source text is preserved."
+        : message.help);
+      $("#natural-result").textContent = "";
+      if ($("#translation-edit-status")) $("#translation-edit-status").textContent = "Translation failed. Your source text is preserved.";
       $("#no-result").dataset.translationError = error.code || "service";
       if ($("#retry-translation")) $("#retry-translation").hidden = false;
 
@@ -7196,7 +7222,7 @@ function init() {
       HablaTutorial.bind({navigate:openView,launchQuery}));
   }
   const updateRegistration = "serviceWorker" in navigator
-    ? navigator.serviceWorker.register("sw.js?v=276", {updateViaCache:"none"}).catch(() => null)
+    ? navigator.serviceWorker.register("sw.js?v=277", {updateViaCache:"none"}).catch(() => null)
     : Promise.resolve(null);
   if(typeof HablaUpdates!=="undefined") HablaUpdates.start({version:APP_VERSION,registration:updateRegistration,isProtected:()=>Boolean(
     recognition || activeRecognitionButton || dictionaryPracticeSession || lessonStep > 1 || musicListening || musicCapturedText || musicPassages.length

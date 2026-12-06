@@ -13,6 +13,8 @@ assert.equal(await retry.isVisible(),false,'the retry control is reserved for fa
 await p.locator('#translator-input').fill('The window is open');
 await retry.waitFor({state:'visible'});
 assert.equal(requests,1,'typing starts translation without a button press');
+assert.equal(await p.locator('#natural-result').textContent(),'','failed draft never retains Translating text');
+assert.equal(await p.locator('#translation-edit-status').textContent(),'Translation failed. Your source text is preserved.');
 assert.match(await p.locator('#translation-action-dock > [role=status]:visible').textContent(),/service rejected|Service response/i,'retry dock explains the actual failure');
 assert.match(await p.locator('#translation-action-dock > [role=status]:visible').textContent(),/Unavailable/,'service detail is visible beside retry');
 await retry.click();

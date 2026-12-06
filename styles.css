@@ -755,6 +755,8 @@ html[lang="es"] button, html[lang="es"] summary { overflow-wrap:anywhere; }
 #shared-translation-workspace:has(#translation-result:not([hidden])) > #translation-empty-target,
 #shared-translation-workspace:has(#music-live-preview:not([hidden])) > #translation-empty-target,
 #shared-translation-workspace:has(#native-translation-workspace) > #translation-empty-target {display:none;}
+#native-translation-workspace:has(> #no-result:not([hidden])) > #native-empty-translation,
+#translate-panel:has(#no-result:not([hidden])) #translation-empty-target {display:none;}
 #shared-translation-workspace > #music-live-preview {margin:0;border:0;border-radius:0;padding:12px 14px;}
 #shared-translation-workspace > #translation-result > #natural-result {max-height:24svh;font-size:20px;}
 #translation-setup > .document-tools {margin:0;border:0;}
