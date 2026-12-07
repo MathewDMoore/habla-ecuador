@@ -102,7 +102,7 @@ const phrases = [
   { en:"I was cleared to go back to work today with no limitations, but I convinced the doctor to give me another week to recover.", es:"Hoy me autorizaron a volver al trabajo sin restricciones, pero convencí al doctor de que me diera una semana más para recuperarme.", natural:"Hoy me dieron el alta para volver al trabajo sin restricciones, pero convencí al doctor de que me diera una semana más para recuperarme.", note:"Me dieron el alta is natural for medical clearance. Para recuperarme sounds more idiomatic than a literal translation of healing time.", register:"Medical/work · neutral Ecuador", keys:["hoy me dieron el alta","me autorizaron a volver al trabajo"] },
 ];
 
-const APP_VERSION = "0.27.66 · build 277";
+const APP_VERSION = "0.27.67 · build 278";
 
 const TRANSLATOR_LANGUAGES = {
   "en-US": {label:"U.S. English", family:"en", voice:"en-US"},
@@ -3328,6 +3328,9 @@ function reviewedCourtesyTranslation(text, {source, target, purpose="everyday"}=
 // Only exact, reviewed sentences are replaced here. Never reinterpret an
 // arbitrary insult or label the wording as specific to Ecuador without evidence.
 function reviewedMeaningTranslation(text,{source,target,purpose="everyday"}={}) {
+  const proverb = typeof HablaSpanishContext === "undefined" ? null :
+    HablaSpanishContext.reviewedProverb(text,{source,target,purpose});
+  if (proverb) return proverb;
   const senses = typeof HablaSpanishContext === "undefined" ? [] : HablaSpanishContext.dictionaryMeanings(text,{source,target,purpose});
   if (senses.length && senses[0].local !== false &&
       !HablaSpanishContext.wordMeanings(text,{source,target,purpose}).length &&
@@ -4188,14 +4191,13 @@ async function renderTranslation({allowImported=false, allowMusic=false}={}) {
   const ecuadorLocalRoute = (direction === "en-ec" && targetLanguage === "es-EC") || (direction === "ec-en" && sourceLanguage === "es-EC");
   const matchedPhrase = translationPurpose === "academic" || autoMusic ? null : preservedEntry || matchPhrase($("#translator-input").value);
   const phrase = ecuadorLocalRoute || matchedPhrase?.sharedSpanish ? matchedPhrase : null;
-  // Reviewed single-word slang takes the display path directly. Do not let a
-  // machine response, a cached draft or a broad phrase candidate override it.
-  // Attach the very same reviewed alternatives to this completed translation.
+  // Reviewed meanings take the display path directly so a machine draft or
+  // broad phrase match cannot override the evidence-linked result.
   const reviewedMeaning = !autoMusic ? reviewedMeaningTranslation(sourceText,requestContext) : null;
   if (reviewedMeaning) {
     if (!current()) return;
     result.hidden=false; missing.hidden=true;
-    $("#translation-result .result-label").textContent=`${languageLabel(targetLanguage)} · meaning reviewed`;
+    $("#translation-result .result-label").textContent=`${languageLabel(targetLanguage)} · ${reviewedMeaning.label || "meaning reviewed"}`;
     setEditableTranslation(sourceText,reviewedMeaning.text,{reviewedAlternatives:reviewedMeaning.alternatives});
     $("#literal-result").textContent=reviewedMeaning.literal;
     if ($("#english-comparison")) $("#english-comparison").hidden=true;
@@ -4203,10 +4205,11 @@ async function renderTranslation({allowImported=false, allowMusic=false}={}) {
     if (languageFamily(sourceLanguage) === "en" && /^burr[.,!?]*$/i.test(sourceText) && $("#translation-spelling-help")) {
       $("#translation-spelling-help").hidden = false;
     }
-    if (reviewedMeaning.url) {
+    const references=reviewedMeaning.references || (reviewedMeaning.url ? [{name:"Source / Fuente",url:reviewedMeaning.url}] : []);
+    for (const {name,url} of references) {
       const link=document.createElement("a");
-      link.href=reviewedMeaning.url; link.target="_blank"; link.rel="noopener noreferrer";
-      link.textContent=" Source / Fuente";
+      link.href=url; link.target="_blank"; link.rel="noopener noreferrer";
+      link.textContent=" " + name;
       $("#usage-note").append(link);
     }
     return;
@@ -4807,7 +4810,11 @@ function translationWordingAlternatives() {
     || completed.sourceLanguage!==sourceLanguage || completed.targetLanguage!==targetLanguage)return [];
   const dictionaryChoices = typeof HablaSpanishContext === "undefined" ? [] :
     HablaSpanishContext.dictionaryMeanings(completed.source,{source:sourceLanguage,target:targetLanguage,purpose:translationPurpose});
-  if (completed.swapPair && !dictionaryChoices.length) return [];
+  // Swapping keeps the completed pair. Recompute curated choices for the new
+  // source and target without sending either text back to a translation engine.
+  const swappedProverb=completed.swapPair && typeof HablaSpanishContext!=="undefined"
+    ? HablaSpanishContext.reviewedProverb(completed.source,{source:sourceLanguage,target:targetLanguage,purpose:translationPurpose}) : null;
+  if (completed.swapPair && !dictionaryChoices.length && !swappedProverb) return [];
   const localRoute=(sourceLanguage==="es-EC" && languageFamily(targetLanguage)==="en") || (targetLanguage==="es-EC" && languageFamily(sourceLanguage)==="en");
   const candidate=matchPhrase(completed.source);
   const phrase=localRoute || candidate?.sharedSpanish ? candidate : null;
@@ -4824,7 +4831,8 @@ function translationWordingAlternatives() {
     text:reverseExample.text,label:`Documented ${languageLabel(targetLanguage)} alternative / Alternativa regional`,
     note:reverseExample.note,url:reverseExample.url
   }] : [];
-  const reviewedChoices=Array.isArray(completed.reviewedAlternatives) ? completed.reviewedAlternatives : null;
+  const reviewedChoices=swappedProverb?.alternatives ||
+    (Array.isArray(completed.reviewedAlternatives) ? completed.reviewedAlternatives : null);
   const choices=reviewedChoices || (dictionaryChoices.length ? dictionaryChoices : null) || (insult ? insult.alternatives : phrase ? phrase.alternatives?.[languageFamily(targetLanguage)] || (languageFamily(targetLanguage)==="es"
     ? [{text:phrase.es,label:"Direct wording / Versión directa",note:"A direct version of the source. / Una versión directa del original."},
        {text:phrase.natural,label:"Conversational wording / Uso conversacional",note:phrase.note}]
@@ -7222,7 +7230,7 @@ function init() {
       HablaTutorial.bind({navigate:openView,launchQuery}));
   }
   const updateRegistration = "serviceWorker" in navigator
-    ? navigator.serviceWorker.register("sw.js?v=277", {updateViaCache:"none"}).catch(() => null)
+    ? navigator.serviceWorker.register("sw.js?v=278", {updateViaCache:"none"}).catch(() => null)
     : Promise.resolve(null);
   if(typeof HablaUpdates!=="undefined") HablaUpdates.start({version:APP_VERSION,registration:updateRegistration,isProtected:()=>Boolean(
     recognition || activeRecognitionButton || dictionaryPracticeSession || lessonStep > 1 || musicListening || musicCapturedText || musicPassages.length

@@ -198,6 +198,99 @@ const HablaSpanishContext = (() => {
     sourceName:'El Universo · Guayaquil usage',
     url:'https://www.eluniverso.com/noticias/informes/como-es-la-movida-estas-25-frases-y-palabras-forman-parte-del-dia-a-dia-del-guayaquileno-nota/'
   };
+  const santaCruzProverbs = {name:'Santa Cruz proverb collection',url:'https://www.soysantacruz.com.bo/SSCB_Contenidos.php?CualBasAux=sscb&CualForAux=hablapopular&CualOpcAux=14&CualSubOpcAux=DI-04_Refranes.&CualTabAux=hablapopular'};
+  const steadyProgressProverb = {
+    spanish:[
+      {text:'Poco a poco, se llega lejos.',label:'Proverb · attested in Ecuador and Bolivia',
+        note:'Neutral encouragement for steady progress over time, such as learning a skill or saving toward a goal.',
+        equivalent:'Little by little, you can go a long way.',
+        references:[{name:'University of Cuenca · music study interview',url:'https://rest-dspace.ucuenca.edu.ec/server/api/core/bitstreams/1aa084a8-8b62-4436-9142-a80eac57d311/content#page=52'},santaCruzProverbs]},
+      {text:'Paso a paso se llega lejos.',label:'Variant · attested in Ecuador and Bolivia',
+        note:'Neutral encouragement that emphasizes taking one step at a time. Useful when a goal feels too large to tackle all at once.',
+        equivalent:'One step at a time, you can go a long way.',
+        references:[{name:'Pontifical Catholic University of Ecuador · teaching text',url:'https://repositorio.puce.edu.ec/server/api/core/bitstreams/14162076-17f6-4189-ad2f-ebad2a36918d/content#page=49'},{name:'Bolivia · Presencia newspaper archive',url:'https://bibliotecadigital.bcb.gob.bo/xmlui/bitstream/handle/123456789/13717/Presencia%2C%2026%20de%20Septiembre%201991.pdf?isAllowed=y&sequence=1#page=28'}]},
+      {text:'Poco a poco se anda lejos.',lang:'es-BO',label:'Variant · documented in Santa Cruz, Bolivia',
+        note:'Traditional proverbial wording. Andar evokes going or walking, and the Santa Cruz collection lists it under moderation. Use as advice to pace yourself.',
+        equivalent:'Little by little, you can go a long way.',
+        references:[santaCruzProverbs]},
+      {text:'Con paciencia se llega lejos.',label:'Editorial paraphrase · neutral advice',
+        note:'Emphasizes patience. The Ecuadorian source uses these words as part of a longer sentence; the standalone version is offered as a paraphrase.',
+        equivalent:'Patience can take you a long way.',
+        references:[{name:'Technical University of Machala · longer example',url:'https://repositorio.utmachala.edu.ec/server/api/core/bitstreams/f6122af2-116f-48e2-80fa-687f37f5af4d/content#page=10'}]}
+    ],
+    english:{
+      text:'Slow and steady wins the race.',
+      references:[{name:'U.S. English · Library of Congress',url:'https://blogs.loc.gov/international-collections/2017/04/aesops-fables-at-the-library-of-congress/'},{name:'U.K. English · University of Bristol',url:'https://www.bristol.ac.uk/news/2021/november/rapidly-evolving-species-more-likely-to-go-extinct.html'}],
+      aliases:['Little by little, you go far.','Little by little, you can go far.','Little by little, you can go a long way.','Slow but steady wins the race.']
+    }
+  };
+  const patienceExpression = {
+    es:'Con paciencia, llegas lejos.',
+    en:'With patience, you get far.',
+    spanishAlternative:{
+      text:'La paciencia te lleva lejos.',
+      label:'General wording · editorial',
+      note:'Warm, conversational advice addressed to the listener. It makes patience the reason you can make progress.',
+      equivalent:'Patience can take you a long way.'
+    },
+    englishAlternatives:[
+      {text:'Patience can take you a long way.',
+        label:'General wording · editorial · U.S. and U.K.',
+        note:'Friendly encouragement when someone is frustrated by slow progress. “Can” leaves room for the outcome to vary.'},
+      {text:'With patience, you can go a long way.',
+        label:'General wording · editorial · U.S. and U.K.',
+        note:'A conversational option that speaks directly to the listener and keeps the original emphasis on patience.'}
+    ]
+  };
+  function reviewedProverb(text,{source,target,purpose='everyday'}={}) {
+    if(purpose!=='everyday')return null;
+    const spanish=['es-EC','es-BO'],english=['en-US','en-GB'];
+    const toSpanish=english.includes(source) && spanish.includes(target);
+    const toEnglish=spanish.includes(source) && english.includes(target);
+    if(!toSpanish&&!toEnglish)return null;
+    // Match a whole statement. Leave quotations, questions and longer passages to the usual translator.
+    const key=value=>value.normalize('NFC').trim().toLowerCase().replace(/^¡|[.!]$/gu,'').replace(/,/gu,'').replace(/\s+/gu,' ');
+    const input=key(text);
+    const proverb=steadyProgressProverb;
+    const region=toSpanish?target:source;
+    const [primary,steps,walking,patience]=proverb.spanish;
+    const documentedVariants=region==='es-EC' ? [steps,walking] : [walking,steps];
+    const spanishChoices=forms=>forms.map(form=>({
+      ...form,lang:form.lang || region,practice:true,comparisonOnly:toEnglish
+    }));
+    const englishChoices=forms=>forms.map(form=>({...form,lang:target,practice:true}));
+    if(input===key(toSpanish ? patienceExpression.en : patienceExpression.es)){
+      return {
+        text:toSpanish ? patienceExpression.es : patienceExpression.en,
+        label:'reviewed expression',
+        literal:'Neutral, encouraging advice',
+        note:'Use this to encourage someone who is making slow progress. The direct wording works for the selected variety. The alternatives distinguish everyday rewrites from related expressions with documented usage.',
+        alternatives:toSpanish
+          ? spanishChoices([patienceExpression.spanishAlternative,patience,primary,...documentedVariants])
+          : [...englishChoices([...patienceExpression.englishAlternatives,{
+              text:proverb.english.text,
+              label:'Related proverb · documented in U.S. and U.K. English',
+              note:'Use when steady effort matters more than speed. The race metaphor puts more emphasis on persistence than on patience alone.',
+              references:proverb.english.references
+            }]),...spanishChoices(documentedVariants)]
+      };
+    }
+    const spanishForm=toEnglish ? proverb.spanish.find(form=>key(form.text)===input) : null;
+    if(toEnglish ? !spanishForm : ![proverb.english.text,...proverb.english.aliases].some(form=>key(form)===input))return null;
+    const variants=[...documentedVariants,patience];
+    return {
+      text:toSpanish ? primary.text : proverb.english.text,
+      label:'reviewed proverb',
+      literal:'Proverb · neutral, encouraging',
+      note:'Steady effort adds up over time. Use this to encourage progress at a sustainable pace. The principal Spanish wording is documented in Ecuador and Bolivia. Both U.S. and U.K. English use “Slow and steady wins the race,” which adds a race metaphor.',
+      references:toSpanish ? primary.references : [...spanishForm.references,...proverb.english.references],
+      alternatives:toSpanish ? spanishChoices(variants) : [{
+        text:spanishForm.equivalent,label:'Plain English explanation · U.S. and U.K.',
+        note:'An editorial equivalent for situations where you want to preserve the meaning without the race metaphor.',
+        lang:target,practice:true
+      },...spanishChoices([primary,...variants])]
+    };
+  }
   function gestureExpression(text,{source='es-EC',target='en-US',purpose='everyday'}={}) {
     if(!source.startsWith('es-')||!['en-US','en-GB'].includes(target)||purpose==='academic')return null;
     // Complete expressions only; preserve quotes, negation and longer passages.
@@ -897,7 +990,7 @@ const HablaSpanishContext = (() => {
       return JSON.parse(JSON.stringify(publicEntry));
     });
   }
-  return {gestureExpression,dictionaryMeanings,reviewedExample,analyse,refine,workSense,prepare,residue,slang,chooseSlangMeaning,dictionary,translateEnglishVulgarity,translateIndifferenceExpression,wordMeanings,figurativeExpression,documentedVulgarInsult};
+  return {gestureExpression,dictionaryMeanings,reviewedExample,reviewedProverb,analyse,refine,workSense,prepare,residue,slang,chooseSlangMeaning,dictionary,translateEnglishVulgarity,translateIndifferenceExpression,wordMeanings,figurativeExpression,documentedVulgarInsult};
 })();
 if(typeof module!=='undefined' && module.exports)module.exports=HablaSpanishContext;
 

@@ -12,6 +12,66 @@ const run=code=>vm.runInContext(code,context);
 const ok=text=>({ok:true,status:200,json:async()=>({responseStatus:200,responseData:{translatedText:text}})});
 const fresh=()=>{requests=[];run('translationChunkCache.clear()');};
 async function main(){
+ const steady='Little by little, you go far.';
+ const spanishProverb='Poco a poco, se llega lejos.';
+ for(const [source,target,firstAlternative] of [
+  ['en-US','es-EC','Paso a paso se llega lejos.'],
+  ['en-GB','es-BO','Poco a poco se anda lejos.']
+ ]){
+  run(`sourceLanguage=${JSON.stringify(source)};targetLanguage=${JSON.stringify(target)};direction="en-ec";`);
+  element('#translator-input').value=steady;
+  await run('renderTranslation()');
+  assert.equal(element('#natural-result').textContent,spanishProverb);
+  assert.equal(element('#translator-input').value,steady);
+  assert.match(element('#translation-result .result-label').textContent,/reviewed proverb/);
+  const choices=run('translationWordingAlternatives()');
+  assert.equal(choices[0].text,firstAlternative);
+  assert.equal(choices.length,3);
+  assert.ok(choices.every(choice=>choice.equivalent && choice.references.length));
+  assert.match(choices.find(choice=>choice.text.startsWith('Con paciencia')).label,/Editorial paraphrase/);
+ }
+ for(const target of ['en-US','en-GB']){
+  run(`sourceLanguage="es-BO";targetLanguage=${JSON.stringify(target)};direction="ec-en";`);
+  element('#translator-input').value='POCO A POCO SE LLEGA LEJOS!';
+  await run('renderTranslation()');
+  assert.equal(element('#natural-result').textContent,'Slow and steady wins the race.');
+  assert.ok(run('translationWordingAlternatives().some(choice=>choice.comparisonOnly && choice.lang==="es-BO")'));
+ }
+ assert.equal(await run('requestGeneralTranslation("Little by little, you go far.","en-ec",{source:"en-US",target:"es-BO",onDevice:true})'),spanishProverb);
+ assert.equal(requests.length,0,'reviewed proverbs work with neither engine');
+ for(const text of ['"Poco a poco se llega lejos."','¿Poco a poco se llega lejos?','Poco a poco se llega lejos en carretera.']){
+  assert.equal(run(`HablaSpanishContext.reviewedProverb(${JSON.stringify(text)},{source:"es-EC",target:"en-US"})`),null);
+ }
+ assert.equal(run('HablaSpanishContext.reviewedProverb("Poco a poco se llega lejos",{source:"es-EC",target:"en-US",purpose:"academic"})'),null);
+ assert.equal(run('HablaSpanishContext.reviewedProverb("Poco a poco se llega lejos",{source:"es-MX",target:"en-US"})'),null);
+
+ const patienceEN='With patience, you get far.';
+ const patienceES='Con paciencia, llegas lejos.';
+ for(const spanish of ['es-BO','es-EC'])for(const english of ['en-US','en-GB']){
+  for(const [source,target,way,input,expected] of [
+   [english,spanish,'en-ec',patienceEN,patienceES],
+   [spanish,english,'ec-en',patienceES,patienceEN]
+  ]){
+   run(`sourceLanguage=${JSON.stringify(source)};targetLanguage=${JSON.stringify(target)};direction=${JSON.stringify(way)};`);
+   element('#translator-input').value=input;
+   await run('renderTranslation()');
+   assert.equal(element('#natural-result').textContent,expected,'the working primary translation is preserved');
+   const choices=run('translationWordingAlternatives()');
+   assert.equal(choices.length,5);
+   assert.match(choices[0].label,/General wording · editorial/);
+   assert.equal(choices[0].references,undefined,'editorial wording has no borrowed provenance');
+   const santaCruz=choices.find(choice=>choice.text==='Poco a poco se anda lejos.');
+   assert.match(santaCruz.label,/documented in Santa Cruz, Bolivia/);
+   assert.equal(santaCruz.lang,'es-BO');
+   assert.equal(santaCruz.comparisonOnly,way==='ec-en');
+   assert.equal(await run(`requestGeneralTranslation(${JSON.stringify(input)},direction,{source:sourceLanguage,target:targetLanguage,onDevice:true})`),expected);
+  }
+ }
+ assert.equal(requests.length,0,'the patience pair and its alternatives never need a provider');
+ assert.equal(run('HablaSpanishContext.reviewedProverb("With patience, you get far.",{source:"en-US",target:"es-MX"})'),null);
+ assert.equal(run('HablaSpanishContext.reviewedProverb("Con paciencia, llegás lejos.",{source:"es-AR",target:"en-GB"})'),null);
+ assert.equal(run('HablaSpanishContext.reviewedProverb("Con paciencia, llegas lejos en bicicleta.",{source:"es-BO",target:"en-US"})'),null);
+
  run('sourceLanguage="en-US";targetLanguage="es-EC";direction="en-ec";translationPurpose="everyday"');
  for (const input of ['Brr!', 'Brrr']) {
   element('#translator-input').value=input;

@@ -169,14 +169,14 @@ async function run(browser,file,width,native){
    checkbox.checked=true;
    checkbox.dispatchEvent(new Event('change',{bubbles:true}));
   });
-  const phrase='Poco a poco se llega lejos';
+  const phrase='La jarra está al lado de la ventana';
   let requests=0;
   await page.route('https://api.mymemory.translated.net/**',route=>{
    assert.equal(new URL(route.request().url()).searchParams.get('q'),phrase);
    requests++;
    return requests===1
     ? route.fulfill({status:503,json:{responseStatus:503,responseDetails:'Unavailable'}})
-    : route.fulfill({json:{responseStatus:200,responseData:{translatedText:'Slow and steady wins the race.'}}});
+    : route.fulfill({json:{responseStatus:200,responseData:{translatedText:'The pitcher is next to the window.'}}});
   });
   await page.locator('#input-mic').click();
   const bolivianSession=await page.evaluate(()=>testMessages.find(item=>item.action==='start').id);
@@ -202,8 +202,28 @@ async function run(browser,file,width,native){
   assert.equal(await page.locator('#native-empty-translation').isVisible(),false,'the native placeholder cannot hide a failed request');
   assert.equal(await page.locator('#translator-input').inputValue(),phrase);
   await page.locator('#retry-translation').click();
-  await page.waitForFunction(()=>document.querySelector('#natural-result').textContent==='Slow and steady wins the race.');
+  await page.waitForFunction(()=>document.querySelector('#natural-result').textContent==='The pitcher is next to the window.');
   assert.equal(requests,2);
+  const alternatives=page.locator('#inline-translation-alternatives');
+  const choices=page.locator('#inline-alternatives-list .full-reader-alternative-card');
+  for(const [english,spanish] of [['en-US','es-BO'],['en-GB','es-EC']]){
+   await page.locator('#translator-input').fill('');
+   await page.locator('#source-language-select').selectOption(english);
+   await page.locator('#target-language-select').selectOption(spanish);
+   await page.locator('#translator-input').fill('With patience, you get far.');
+   await page.waitForFunction(()=>document.querySelector('#natural-result').textContent==='Con paciencia, llegas lejos.');
+   const summary=alternatives.locator(':scope > summary');
+   assert.equal(await summary.isVisible(),true,'Alternatives are visible beside the native draft with playback notes closed');
+   if(await alternatives.getAttribute('open')===null)await summary.click();
+   await choices.getByText('La paciencia te lleva lejos.',{exact:true}).waitFor();
+   assert.match(await choices.filter({hasText:'Poco a poco se anda lejos.'}).textContent(),/Santa Cruz, Bolivia/);
+   await page.locator('#swap-button').click();
+   assert.equal(await page.locator('#source-language-select').inputValue(),spanish);
+   assert.equal(await page.locator('#target-language-select').inputValue(),english);
+   assert.equal(await page.locator('#natural-result').textContent(),'With patience, you get far.');
+   await choices.getByText('Patience can take you a long way.',{exact:true}).waitFor();
+  }
+  assert.equal(requests,2,'the reviewed pair and choices never reach the provider');
  }
  assert.deepEqual(errors,[],'no page JS errors during tap and recognition flow');
  await context.close();

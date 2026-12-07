@@ -113,11 +113,12 @@ function copy(value,button){
 
 function refreshAlternatives(box=$("#full-reader-alternatives-list")){
  if(!box)return;
+ window.cancelDictionaryPractice?.(box);
  box.replaceChildren();
  try {
  const choices=typeof window.translationWordingAlternatives==="function" ? window.translationWordingAlternatives() : [];
  const compare=$("#compare-english");
- if(compare && !compare.disabled && !choices.some(choice=>choice.url)){
+ if(compare && !compare.disabled && !choices.some(choice=>choice.url || choice.references?.length)){
   const comparison=$("#english-comparison"),wasHidden=comparison?.hidden;
   compare.click();
   if(box.id==="inline-alternatives-list" && wasHidden && comparison)comparison.hidden=true;
@@ -131,21 +132,47 @@ function refreshAlternatives(box=$("#full-reader-alternatives-list")){
   const summary=element("summary",null,"",choice.text);
   const label=element("strong",null,"",choice.label);
   const note=element("p",null,"",choice.note||"Review this alternative in context. / Revisa esta alternativa en contexto.");
-  if(choice.url && /^https:\/\//.test(choice.url)){
-   const reference=element("a",null,"","Source / Fuente");
-   reference.href=choice.url;reference.target="_blank";reference.rel="noopener noreferrer";
+  const references=choice.references || (choice.url ? [{name:"Source / Fuente",url:choice.url}] : []);
+  for(const {name,url} of references){
+   if(!/^https:\/\//.test(url))continue;
+   const reference=element("a",null,"",name);
+   reference.href=url;reference.target="_blank";reference.rel="noopener noreferrer";
    note.append(" ",reference);
   }
+  const lang=choice.lang || $("#target-language-select")?.value;
+  if(lang)summary.lang=lang;
   const actions=element("div",null,"full-reader-section-actions");
   const hear=makeButton("🔊 Hear / Escuchar");
-  hear.addEventListener("click",()=>{if(typeof window.say==="function")window.say(choice.text,$("#target-language-select")?.value);});
+  hear.addEventListener("click",()=>window.say?.(choice.text,lang));
   const copyButton=makeButton("Copy / Copiar");copyButton.addEventListener("click",()=>copy(choice.text,copyButton));
-  const use=makeButton("Use this / Usar esta");
-  use.addEventListener("click",()=>{
-   const live=$("#natural-result");if(live?.getAttribute("contenteditable")!=="true")return;
-   live.textContent=choice.text;live.dispatchEvent(new Event("input",{bubbles:true}));syncTarget();
-  });
-  actions.append(hear,copyButton,use);card.append(summary,label,note,actions);box.append(card);
+  actions.append(hear,copyButton);
+  if(!choice.comparisonOnly){
+   const use=makeButton("Use this / Usar esta");
+   use.addEventListener("click",()=>{
+    const live=$("#natural-result");if(live?.getAttribute("contenteditable")!=="true")return;
+    live.textContent=choice.text;live.dispatchEvent(new Event("input",{bubbles:true}));syncTarget();
+   });
+   actions.append(use);
+  }
+  card.append(summary,label,note);
+  if(choice.equivalent)card.append(element("p",null,"","U.S. and U.K. English: "+choice.equivalent));
+  card.append(actions);
+  if(choice.practice && typeof window.bindDictionaryPractice==="function"){
+   const practice=makeButton("Speaking practice / Práctica oral");
+   practice.addEventListener("click",()=>{
+    let host=card.querySelector(".translation-speaking-card");
+    if(!host){
+     host=element("div",null,"expression-card translation-speaking-card");
+     host.dataset.practiceText=choice.text;host.dataset.practiceLang=lang;
+     card.append(host);window.bindDictionaryPractice(card);
+    }
+    const panel=host.querySelector(".dictionary-practice");
+    if(panel)panel.open=true;
+   });
+   card.addEventListener("toggle",()=>{if(!card.open)window.cancelDictionaryPractice?.(card);});
+   actions.append(practice);
+  }
+  box.append(card);
  }
  if(choices.length){
   const toggle=makeButton("Collapse all / Contraer todas",box.id+"-toggle");
@@ -185,7 +212,7 @@ function makeInlineAlternatives(){
  summary.setAttribute("aria-label","Show alternative translations / Mostrar traducciones alternativas");
  const list=element("div","inline-alternatives-list");
  panel.append(summary,list);
- panel.addEventListener("toggle",()=>{if(panel.open)refreshAlternatives(list);});
+ panel.addEventListener("toggle",()=>{if(panel.open)refreshAlternatives(list);else window.cancelDictionaryPractice?.(panel);});
  $("#translation-result .result-actions").after(panel);
  const speed=$("#translation-result .result-speed-control");
  const notes=$("#translation-result .result-notes");
@@ -281,14 +308,17 @@ function make(){
  const summary=element("summary",null,"","Alternatives / Alternativas");
  const list=element("div","full-reader-alternatives-list");
  alternatives.append(summary,list);
- alternatives.addEventListener("toggle",()=>{if(alternatives.open)refreshAlternatives();});
+ alternatives.addEventListener("toggle",()=>{if(alternatives.open)refreshAlternatives();else window.cancelDictionaryPractice?.(alternatives);});
  translated.append(translationTitle,translationNote,target,translatedActions,alternatives);
  copyField=element("textarea","full-reader-copy-field");
  copyField.readOnly=true;copyField.hidden=true;copyField.rows=8;
  copyField.setAttribute("aria-label","Select and copy this text / Selecciona y copia este texto");
  copyField.style.cssText="width:100%;font-size:16px;white-space:pre-wrap;";
  dialog.append(heading,jumps,original,translated,copyField);
- dialog.addEventListener("close",()=>{clearCopy();if(opener?.isConnected)opener.focus({preventScroll:true});});
+ dialog.addEventListener("close",()=>{
+  clearCopy();window.cancelDictionaryPractice?.(dialog);
+  if(opener?.isConnected)opener.focus({preventScroll:true});
+ });
  dialog.addEventListener("click",event=>{
   // Clicking the modal backdrop closes it; tapping a text section never does.
   if(event.target===dialog)close();
