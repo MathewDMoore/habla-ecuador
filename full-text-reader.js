@@ -1,5 +1,5 @@
 /* Full-document reader: source + output with their original line breaks.
-   No external calls. Works with browser and native WKWebView shared editors. */
+   Alternatives may request local inference; no external calls. */
 (function(root){
 "use strict";
 let dialog=null,source=null,target=null,sourceButton=null,targetButton=null,opener=null,bound=false;
@@ -153,7 +153,29 @@ function refreshAlternatives(box=$("#full-reader-alternatives-list")){
    const cards=[...box.querySelectorAll(".full-reader-alternative-card")],expand=cards.some(card=>!card.open);
    cards.forEach(card=>card.open=expand);toggle.textContent=expand?"Collapse all / Contraer todas":"Expand all / Ampliar todas";
   });box.prepend(toggle);
- } else box.append(element("p",null,"","No source-verified alternative wording for this draft yet. You can edit the translation or check Dictionary for regional senses. / Aún no hay alternativas verificadas para esta traducción. Puedes editarla o consultar el Diccionario regional."));
+ }
+ const state=typeof window.hablaAlternativeState==="function" ? window.hablaAlternativeState() : {status:"unavailable"};
+ const startLocal=()=>{
+  if(typeof window.generateHablaAlternatives!=="function")return;
+  const promise=window.generateHablaAlternatives();
+  refreshAlternatives(box);
+  Promise.resolve(promise).then(()=>{
+   if(box.isConnected && box.closest("details")?.open && window.hablaAlternativeState?.().key===state.key)refreshAlternatives(box);
+  });
+ };
+ if(state.status==="ready" || state.status==="failed"){
+  const button=makeButton(state.status==="failed"?"Retry Habla alternatives / Reintentar alternativas de Habla":"Generate Habla alternatives / Generar alternativas de Habla");
+  button.addEventListener("click",startLocal);box.append(button);
+  if(!choices.length && state.status==="ready")startLocal();
+ } else if(state.status==="pending"){
+  box.append(element("p",null,"","Generating on-device alternatives… / Generando alternativas en el dispositivo…"));
+  // Both views can be opened during the same inference; share its promise.
+  Promise.resolve(window.generateHablaAlternatives?.()).then(()=>{
+   if(box.isConnected && box.closest("details")?.open && window.hablaAlternativeState?.().key===state.key)refreshAlternatives(box);
+  });
+ } else if(!choices.length)box.append(element("p",null,"",state.status==="done"
+   ?"No distinct candidate was returned. / No se obtuvo otra variante distinta."
+   :"No reviewed alternative is available. A validated offline pack is required for Habla-generated suggestions on supported short text. / No hay alternativa revisada; se requiere el paquete sin conexión validado para generar propuestas en textos breves."));
  } catch(error){box.replaceChildren(element("p",null,"","Alternatives could not load. Close and reopen to retry. / No se pudieron cargar las alternativas. Cierra y abre para reintentar."));console.warn("Alternative wording unavailable",error);}
 }
 
