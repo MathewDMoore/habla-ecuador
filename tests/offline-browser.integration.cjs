@@ -54,6 +54,8 @@ async function main(){
       return {
         es:await safely(()=>HablaOffline.translate('The water is cold.','en-ec')),
         en:await safely(()=>HablaOffline.translate('El agua está fría.','ec-en')),
+        esAlternatives:await safely(()=>HablaOffline.alternatives('How are things going?','en-ec')),
+        enAlternatives:await safely(()=>HablaOffline.alternatives('¿Cómo van las cosas?','ec-en')),
         data:await safely(()=>fetchEvidenceFile('data/vocabulary.json').then(r=>r.ok)),
         directDataFetch:await safely(()=>fetch('data/vocabulary.json').then(r=>r.ok)),
         dataCache:await safely(()=>caches.match('data/vocabulary.json').then(r=>Boolean(r?.ok))),
@@ -61,7 +63,7 @@ async function main(){
       };
     });
     console.log(JSON.stringify({browser:browserKind,offlineAssetProbes:checks}));
-    for(const key of ['es','en','dataCache'])
+    for(const key of ['es','en','esAlternatives','enAlternatives','dataCache'])
       if(!checks[key].ok)throw Error('Offline '+key+' check failed: '+checks[key].error);
     if(!checks.dataCache.value)throw Error('The offline dictionary was not present in Cache Storage.');
     if(!checks.data.ok) {
@@ -71,6 +73,7 @@ async function main(){
     }
     return {
       es:checks.es.value,en:checks.en.value,
+      esAlternatives:checks.esAlternatives.value,enAlternatives:checks.enAlternatives.value,
       dataCache:checks.dataCache.value,
       dataFetchThroughServiceWorker:checks.data.ok && checks.data.value,
       shell:checks.shell
@@ -80,6 +83,11 @@ async function main(){
   const assertRealResults=value=>{
     assert.match(value.es.toLowerCase(),/agua/);
     assert.match(value.en.toLowerCase(),/water/);
+    for(const choices of [value.esAlternatives,value.enAlternatives]){
+      assert.ok(Array.isArray(choices) && choices.length>=1 && choices.length<=4);
+      assert.ok(choices.every(text=>typeof text==='string' && text.trim()));
+      assert.equal(new Set(choices).size,choices.length);
+    }
     assert.equal(value.dataCache,true,'the dictionary must be available from offline Cache Storage');
     if(browserKind==='chromium')assert.equal(value.dataFetchThroughServiceWorker,true,
       'Chromium must retrieve the cached dictionary via its offline service worker');
