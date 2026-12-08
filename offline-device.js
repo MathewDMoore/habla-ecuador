@@ -19,8 +19,8 @@ const HablaOffline = (() => {
   // Never mark it valid from file presence alone, and never delete other app data.
   let repairNeeded = false;
   // Match the cached app release instead of leaving the worker on an older build.
-  const workerVersion = document.currentScript?.src?.match(/\?[^#]*/)?.[0] || "?v=278";
-  const releaseBuild = /(?:\?|&)v=(\d+)/.exec(workerVersion)?.[1] || "278";
+  const workerVersion = document.currentScript?.src?.match(/\?[^#]*/)?.[0] || "?v=279";
+  const releaseBuild = /(?:\?|&)v=(\d+)/.exec(workerVersion)?.[1] || "279";
   const expectedShellCache = `habla-ecuador-v${releaseBuild}`;
   const pending = new Map();
   const fail = (code, message) => Object.assign(new Error(message), {code});
@@ -152,7 +152,7 @@ const HablaOffline = (() => {
           // A model may be evicted or break *after* earlier validation.
           // Recoverable input errors must NOT erase a healthy model cache.
           // A real model-load failure requires explicit user-initiated repair.
-          if (request.type==="translate" && data.errorCode==="offline_model_load") {
+          if (["translate","alternatives"].includes(request.type) && data.errorCode==="offline_model_load") {
             ready=false;
             repairNeeded=true;
             restartWorker("The offline model could not load; your text is preserved.");
@@ -268,7 +268,7 @@ const HablaOffline = (() => {
     // rather than a deceptive remote-service request.
     return enabled || navigator.onLine === false;
   }
-  async function translate(text, way) {
+  async function translate(text, way, operation="translate") {
     try {
       if (startup) await startup;
       if (validating) await validating;
@@ -282,7 +282,7 @@ const HablaOffline = (() => {
     }
     if (supportProblem()) throw fail("offline_unsupported", supportProblem());
     if (!ready) throw fail("offline_pack", "The offline pack is incomplete or unavailable in this app. Your text is kept.");
-    return call("translate", {text, way});
+    return call(operation, {text, way});
   }
   function bind() {
     if (startup) return startup;
@@ -336,6 +336,6 @@ const HablaOffline = (() => {
       status(`${previous}${pack.cached} of ${pack.total} required offline files are available in this copy of Habla. Tap ${button.textContent} while connected.${retained}${privacy}`);
     }
   }
-  return {reportOnlineSuccess(){onlineConfirmed=true;updateModeBadge();}, reportOnlineFailure(){onlineConfirmed=false;updateModeBadge();}, get busy(){return installing || Boolean(validating) || pending.size > 0;}, get ready(){return ready;}, get repairNeeded(){return repairNeeded;}, get onDeviceOnly(){return enabled;}, canPrepare:()=>!supportProblem(), prepare, bind, shouldUse, translate, checkPack, pruneObsoleteModelFiles, RUNTIME, RUNTIME_CACHE, MODEL_CACHE, MODELS, FILES};
+  return {reportOnlineSuccess(){onlineConfirmed=true;updateModeBadge();}, reportOnlineFailure(){onlineConfirmed=false;updateModeBadge();}, get busy(){return installing || Boolean(validating) || pending.size > 0;}, get ready(){return ready;}, get repairNeeded(){return repairNeeded;}, get onDeviceOnly(){return enabled;}, canPrepare:()=>!supportProblem(), prepare, bind, shouldUse, translate, alternatives:(text,way)=>translate(text,way,"alternatives"), checkPack, pruneObsoleteModelFiles, RUNTIME, RUNTIME_CACHE, MODEL_CACHE, MODELS, FILES};
 })();
 
