@@ -53,7 +53,13 @@ async function main(){
   const source=page.locator('#source-language-select'),target=page.locator('#target-language-select');
   const input=page.locator('#translator-input'),draft=page.locator('#natural-result');
   const assertPatienceAlternatives=async()=>{
-    assert.equal(await page.evaluate(()=>navigator.onLine),false);
+    // Chromium can report onLine=true after a service-worker reload even
+    // while the context blocks network requests. This endpoint bypasses caching.
+    const internetBlocked=await page.evaluate(async()=>{
+      try { await fetch('app-version.json?offline-probe=1',{cache:'no-store'});return false; }
+      catch { return true; }
+    });
+    assert.equal(internetBlocked,true,'the alternatives test must run with network access blocked');
     await input.fill('With patience, you get far.');
     await page.waitForFunction(()=>document.querySelector('#natural-result').textContent==='Con paciencia, llegas lejos.');
     const alternatives=page.locator('#inline-translation-alternatives');
