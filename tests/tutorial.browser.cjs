@@ -20,8 +20,14 @@ async function tap(page,id){
  // Wait for that layout before choosing fixed touch coordinates.
  await page.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve))));
  await controlsFit(page);
- const r=await page.locator(id).boundingBox();
- await page.touchscreen.tap(r.x+r.width/2,r.y+r.height/2);
+ const point=await page.waitForFunction(selector=>{
+  const button=document.querySelector(selector);
+  if(!button)return null;
+  const r=button.getBoundingClientRect(),x=r.x+r.width/2,y=r.y+r.height/2;
+  return button.contains(document.elementFromPoint(x,y)) ? {x,y} : null;
+ },id,{timeout:3000});
+ const {x,y}=await point.jsonValue();
+ await page.touchscreen.tap(x,y);
 }
 async function highlightFits(page,selector){
  await page.waitForFunction(selector=>{
@@ -224,10 +230,12 @@ async function run(browser,file,width,height=844){
  assert.equal(await page.locator('#tutorial-overlay').isVisible(),false,'Escape dismisses help');
  // Shared direct link is an intentional opt-in to the tour, even if already seen.
  await page.goto(origin+'/habla-ecuador/'+file+'?tour=1');
+ await page.waitForSelector('#tutorial-overlay:not([hidden])');
  assert.equal(await page.locator('#tutorial-overlay').isVisible(),true,'tour=1 opens on demand');
  await tap(page,'#tutorial-skip');
  assert.equal(await page.locator('#tutorial-overlay').isVisible(),false);
  await page.goto(origin+'/habla-ecuador/'+file+'?tour=lessons');
+ await page.waitForSelector('#tutorial-overlay:not([hidden])');
  assert.equal(await page.locator('#tutorial-overlay').isVisible(),true,'lessons direct link opens mini-guide');
  assert.equal(await page.evaluate(()=>HablaTutorial.count),3);
  assert.equal(await page.locator('#tutorial-title').textContent(),'Practice speaking and listening');
