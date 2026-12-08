@@ -696,6 +696,51 @@ async function main(){
  }
  assert.equal(independent.length,2,'one independent generation per source and locale pair');
  assert.equal(requests.length,0,'independent candidates never upload the source');
+ // Swapping retains both completed texts and allows inference from the new source.
+ context.document.body={classList:{toggle(){}}};
+ context.document.querySelectorAll=()=>[];
+ run('swapDirection()');
+ assert.equal(element('#translator-input').value,'El jardín necesita agua.');
+ assert.equal(element('#natural-result').textContent,'The garden needs water.');
+ await run('generateHablaAlternatives()');
+ assert.deepEqual(independent.at(-1),{text:'El jardín necesita agua.',way:'ec-en'});
+ assert.equal(run('translationWordingAlternatives().filter(x=>x.localCandidate).length'),1);
+ run('swapDirection()');
+ await run('generateHablaAlternatives()');
+ assert.equal(independent.length,3,'swapping back reuses the exact cached route');
+ assert.equal(element('#natural-result').textContent,'El jardín necesita agua.');
+
+ let finishOld;
+ context.HablaOffline.alternatives=()=>new Promise(resolve=>{finishOld=resolve;});
+ element('#translator-input').value='The curtains are by the window.';
+ await run('renderTranslation()');
+ const previous=run('generateHablaAlternatives()');
+ element('#translator-input').value='The checked tablecloth needs washing.';
+ await run('renderTranslation()');
+ assert.equal(run('hablaAlternativeState().status'),'busy');
+ finishOld(['Las cortinas están junto a la ventana.']);
+ await previous;
+ assert.equal(run('hablaAlternativeState().status'),'ready');
+ assert.equal(run('translationWordingAlternatives().filter(x=>x.localCandidate).length'),0,'old candidates never appear on the current draft');
+ context.HablaOffline.alternatives=async()=>['EL JARDÍN NECESITA AGUA!'];
+ await run('generateHablaAlternatives()');
+ assert.equal(run('hablaAlternativeState().status'),'done');
+ assert.equal(run('translationWordingAlternatives().filter(x=>x.localCandidate).length'),0,'identical wording with changed punctuation is not an alternative');
+
+ context.HablaOffline.alternatives=async()=>['La paciencia puede llevarte muy lejos.','Poco a poco se anda lejos.'];
+ element('#translator-input').value=patienceEN;
+ await run('renderTranslation()');
+ await run('generateHablaAlternatives()');
+ const combined=run('translationWordingAlternatives()');
+ assert.equal(combined.filter(choice=>!choice.localCandidate).length,5,'all reviewed choices are retained');
+ assert.equal(combined.filter(choice=>choice.localCandidate).length,1,'a distinct model draft is visible beyond the reviewed limit');
+ context.HablaOffline.alternatives=async()=>['La tienda cierra en 12 minutos.','La tienda cierra pronto.','La tienda cierra dentro de 20 minutos.'];
+ element('#translator-input').value='The store closes in 20 minutes.';
+ await run('renderTranslation()');
+ await run('generateHablaAlternatives()');
+ assert.deepEqual(Array.from(run('translationWordingAlternatives().filter(choice=>choice.localCandidate).map(choice=>choice.text)')),
+  ['La tienda cierra dentro de 20 minutos.'],'candidates cannot change or omit numerical details');
+ assert.equal(requests.length,0);
  context.HablaOffline=undefined;
  assert.ok(fs.readFileSync('sw.js','utf8').includes('new URL(event.request.url).origin !== self.location.origin'),'service worker does not replace API failures with cached HTML');
  console.log('Translation service checks passed: full input, UTF-8 limits, decimals, cached retries, quota warnings, timeout/offline/network/invalid responses, rate limits and stale batch cancellation.');

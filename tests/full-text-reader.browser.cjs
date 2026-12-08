@@ -182,6 +182,38 @@ async function run(browser,file,width){
   assert.equal(await regional.getByRole('button',{name:'Use this / Usar esta'}).count(),0,'Spanish comparisons do not replace English');
  }
  assert.deepEqual(requests,[],'reviewed alternatives do not depend on the online provider');
+ await page.evaluate(()=>{
+  Object.defineProperty(HablaOffline,'ready',{configurable:true,value:true});
+  HablaOffline.shouldUse=()=>true;
+  HablaOffline.translate=async()=>'Hay que lavar el mantel de cuadros.';
+  window.modelJobs=[];
+  HablaOffline.alternatives=(text,way)=>new Promise(resolve=>modelJobs.push({text,way,resolve}));
+ });
+ await page.locator('#translator-input').fill('');
+ await page.locator('#source-language-select').selectOption('en-GB');
+ await page.locator('#target-language-select').selectOption('es-BO');
+ await page.locator('#translator-input').fill('The checked tablecloth needs washing.');
+ await page.waitForFunction(()=>window.modelJobs.length===1);
+ await page.locator('#translation-full-text').click();
+ await page.locator('#full-reader-alternatives').evaluate(el=>el.open=true);
+ await page.locator('#full-reader-alternatives-list').getByRole('status').waitFor();
+ assert.equal(await page.evaluate(()=>modelJobs.length),1,'both alternatives views share one request');
+ await page.locator('#full-reader-reverse').click();
+ assert.equal(await page.locator('#translator-input').inputValue(),'Hay que lavar el mantel de cuadros.');
+ assert.equal(await page.locator('#natural-result').textContent(),'The checked tablecloth needs washing.');
+ await page.evaluate(()=>modelJobs[0].resolve(['El mantel cuadriculado está para lavar.']));
+ await page.waitForFunction(()=>modelJobs.length===2);
+ assert.deepEqual(await page.evaluate(()=>modelJobs.map(({text,way})=>[text,way])),[
+  ['The checked tablecloth needs washing.','en-ec'],['Hay que lavar el mantel de cuadros.','ec-en']
+ ]);
+ await page.evaluate(()=>modelJobs[1].resolve(['The checked tablecloth needs washing.','The checked tablecloth has to be washed.']));
+ const fullChoices=page.locator('#full-reader-alternatives-list .full-reader-alternative-card');
+ await fullChoices.getByText('The checked tablecloth has to be washed.',{exact:true}).waitFor();
+ assert.equal(await fullChoices.count(),1,'late and duplicate candidates are excluded');
+ await page.locator('#full-reader-close').click();
+ assert.deepEqual(await alternatives.locator('.full-reader-alternative-card > summary').allTextContents(),
+  ['The checked tablecloth has to be washed.']);
+ assert.equal(await page.locator('#natural-result').textContent(),'The checked tablecloth needs washing.');
  assert.deepEqual(errors,[],'no JS errors');
  await context.close();
  console.log(file+' '+width+'px full length pasted text, both expanding actions, paragraph preservation, source editing and Escape passed');

@@ -102,6 +102,26 @@ async function main(){
   assert.equal(await proverbChoices.count(),3,'source-linked wording remains available offline');
   await assertPatienceAlternatives();
   assert.equal(await page.locator('#offline-use').isChecked(),true,'swapping preserves local-only mode');
+  await page.locator('#inline-translation-alternatives').evaluate(el=>el.open=false);
+  const novelSource='The garden needs water before sunset.';
+  const novelDraft=await translateFromEditor(novelSource,'jardín');
+  const realAlternatives=[];
+  for(const [expectedSource,expectedDraft] of [[novelSource,novelDraft],[novelDraft,novelSource]]){
+    assert.equal(await input.inputValue(),expectedSource);
+    assert.equal((await draft.textContent()).trim(),expectedDraft);
+    const {status,choices}=await page.evaluate(async()=>{
+      await generateHablaAlternatives();
+      return {status:hablaAlternativeState().status,choices:translationWordingAlternatives().filter(c=>c.localCandidate).map(c=>c.text)};
+    });
+    assert.equal(status,'done','the real on-device worker completed inference in each direction');
+    assert.equal(new Set(choices).size,choices.length);
+    assert.ok(!choices.includes(expectedDraft));
+    assert.equal((await draft.textContent()).trim(),expectedDraft,'generation does not change the draft');
+    realAlternatives.push(choices);
+    await page.locator('#swap-button').click();
+  }
+  assert.ok(realAlternatives.some(choices=>choices.length),'the novel fixture produces a distinct local candidate');
+  console.log(JSON.stringify({novelAlternatives:realAlternatives}));
   console.log('Bolivian Spanish ↔ U.S. English editor, swap and real on-device translations passed.');
   const translateCached=async()=>{
     const checks=await page.evaluate(async()=>{
