@@ -1,14 +1,30 @@
 /* Quantized Marian/OPUS models. Only pack installation allows model downloads. */
+// Both revisions predate upstream Transformers.js v3 ONNX model migrations;
+// the local inference runtime remains pinned to @xenova/transformers 2.17.2.
 const MODELS = {
-  "en-ec": {id:"Xenova/opus-mt-en-es", revision:"4b002a4c7edd54a7ced58877258b87f7efd3f892"},
-  "ec-en": {id:"Xenova/opus-mt-es-en", revision:"eadfd7c658a9d8929ac3b8e996b68a68e2c7d480"}
+  "en-ec": {id:"Xenova/opus-mt-en-es", revision:"7f9967ec100dbebf95ad46d3e6db787f2ca35922"},
+  "ec-en": {id:"Xenova/opus-mt-es-en", revision:"758083814bae1e4500a0d9661cd031820837e592"}
 };
 const BASE = "https://cdn.jsdelivr.net/npm/@xenova/transformers@2.17.2/dist/";
 let runtime, active, activeWay, queue = Promise.resolve(), downloadsAllowed = false;
 const networkFetch = self.fetch.bind(self);
-// Even optional configuration and WASM requests must be cache-only during translation.
+// Installation may fetch only publicly pinned model assets. It must not
+// accidentally permit arbitrary requests while a model is being installed.
+// Actual translations (including optional files and WASM) are cache-only.
+function permittedModelDownload(request) {
+  try {
+    const name=typeof request==="string" ? request : request?.url||request?.href||String(request);
+    const url=new URL(name);
+    if(url.origin!=="https://huggingface.co" || url.search || url.hash)return false;
+    return Object.values(MODELS).some(model=>{
+      const prefix=`/${model.id}/resolve/${model.revision}/`;
+      const file=url.pathname.startsWith(prefix) ? url.pathname.slice(prefix.length) : "";
+      return file.length>0 && file.split("/").every(part=>/^[A-Za-z0-9_.-]+$/.test(part) && part!=="." && part!=="..");
+    });
+  } catch {return false;}
+}
 self.fetch = async (request, options) => {
-  if (downloadsAllowed) return networkFetch(request, options);
+  if (downloadsAllowed && permittedModelDownload(request)) return networkFetch(request, options);
   for (const name of ["habla-ecuador-offline-models-v1", "habla-ecuador-offline-runtime-v1"]) {
     const hit = await (await caches.open(name)).match(request);
     if (hit) return hit;
@@ -50,6 +66,10 @@ async function load(way, installing = false) {
 async function handle(message) {
   if (message.type === "install") {
     try {
+      // A prior partially completed installation may have a live pipeline for
+      // one direction even while model files are missing. Do not short-circuit
+      // the resumed download through activeWay === way.
+      if(active) {await active.dispose();active=null;activeWay=null;}
       for (const way of Object.keys(MODELS)) await load(way, true);
       return true;
     } finally {
@@ -70,10 +90,30 @@ async function handle(message) {
     }
     return {directions:2};
   }
-  if (message.type !== "translate") throw new Error("Unknown offline request.");
-  const engine = await load(message.way);
+  if (message.type !== "translate" && message.type !== "alternatives") throw new Error("Unknown offline request.");
+  let engine;
+  try { engine = await load(message.way); }
+  catch(error) {
+    // Distinguish a broken/evicted model from invalid user input.
+    const fault=new Error("The cached offline model could not load. " + (error?.message||""));
+    fault.code="offline_model_load";
+    throw fault;
+  }
   const tokens = await engine.tokenizer(message.text);
   if (tokens.input_ids.dims.at(-1) > 500) throw new Error("This segment is too long for the offline model. Shorten the section and retry.");
+  if (message.type === "alternatives") {
+    if (tokens.input_ids.dims.at(-1) > 120) throw new Error("Alternative generation is limited to short passages.");
+    // Separate, bounded inference: the primary translation is not replaced.
+    const outputs = await engine(message.text,{max_new_tokens:192,num_beams:4,num_return_sequences:4,early_stopping:true});
+    const choices=[];
+    for(const item of outputs){
+      const value=item?.translation_text?.trim();
+      if(!value || choices.includes(value))continue;
+      const candidateTokens=await engine.tokenizer(value);
+      if(candidateTokens.input_ids.dims.at(-1)<190)choices.push(value);
+    }
+    return choices;
+  }
   const output = await engine(message.text, {max_new_tokens:512, num_beams:1});
   const result = output[0]?.translation_text;
   if (typeof result !== "string" || !result.trim()) throw new Error("The on-device model returned no translation.");
@@ -84,6 +124,10 @@ async function handle(message) {
 self.onmessage = ({data}) => {
   queue = queue.then(async () => {
     try { self.postMessage({id:data.id, result:await handle(data)}); }
-    catch (error) { self.postMessage({id:data.id, error:error.message || "On-device translation failed."}); }
+    catch (error) { self.postMessage({
+      id:data.id,
+      error:error.message || "On-device translation failed.",
+      errorCode:error.code || null
+    }); }
   });
 };

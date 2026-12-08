@@ -8,7 +8,7 @@ async function run(browser,file){
  const page=await context.newPage(),errors=[];page.on('pageerror',e=>errors.push(e.message));
  await page.route('**/*',route=>{const u=new URL(route.request().url()),p=path.resolve(root,u.pathname.replace('/habla-ecuador/',''));return u.origin===origin&&p.startsWith(root+'/')&&fs.existsSync(p)&&fs.statSync(p).isFile()?route.fulfill({path:p}):route.abort();});
  await page.addInitScript(()=>{
-  localStorage.setItem('habla-tutorial-seen-v2','1');window.spoken=[];
+  window===window.top && localStorage.setItem('habla-tutorial-seen-v2','1');window.spoken=[];
   window.SpeechSynthesisUtterance=class{constructor(text){this.text=text;}};
   Object.defineProperty(window,'speechSynthesis',{value:{getVoices:()=>[{lang:'es-MX',name:'Spanish'},{lang:'en-US',name:'English'}],cancel(){},resume(){},speak(u){window.spoken.push({text:u.text,lang:u.lang});u.onstart?.();}}});
  });

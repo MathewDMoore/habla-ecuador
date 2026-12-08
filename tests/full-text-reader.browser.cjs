@@ -18,7 +18,7 @@ async function run(browser,file,width){
   return target.startsWith(root+path.sep)&&fs.existsSync(target)&&fs.statSync(target).isFile()
    ?route.fulfill({path:target}):route.abort();
  });
- await page.addInitScript(() => localStorage.setItem("habla-tutorial-seen-v2","1"));
+ await page.addInitScript(() => window===window.top && localStorage.setItem("habla-tutorial-seen-v2","1"));
  await page.goto(origin+'/habla-ecuador/'+file+'?start=translate');
  await page.waitForFunction(()=>Boolean(window.HablaFullReader)&&document.querySelector('#source-full-text'));
  await page.evaluate(({longSource,longTarget})=>{
@@ -133,6 +133,87 @@ async function run(browser,file,width){
  assert.equal(await page.locator('#full-reader-result').textContent(),'¿Quieres ir a pescar conmigo?');
  await page.locator('#full-reader-reverse').tap();
  assert.equal(await page.locator('#full-reader-result').textContent(),'Do you want to go fishing with me?');
+ await page.locator('#full-reader-close').click();
+ await page.evaluate(()=>{
+  window.proverbVoice=[];window.proverbClipboard=[];
+  say=(text,lang)=>proverbVoice.push([text,lang]);
+  Object.defineProperty(navigator,'clipboard',{configurable:true,value:{writeText:async text=>proverbClipboard.push(text)}});
+  sourceLanguage='en-US';targetLanguage='es-EC';syncLanguagePair();
+ });
+ await page.locator('#translator-input').fill('Little by little, you go far.');
+ await page.waitForFunction(()=>document.querySelector('#natural-result').textContent==='Poco a poco, se llega lejos.');
+ const alternatives=page.locator('#inline-translation-alternatives');
+ await alternatives.locator('summary').first().click();
+ const walking=alternatives.locator('.full-reader-alternative-card').filter({hasText:'Poco a poco se anda lejos.'});
+ await walking.waitFor();
+ assert.match(await walking.textContent(),/documented in Santa Cruz, Bolivia/);
+ assert.match(await walking.textContent(),/U\.S\. and U\.K\. English/);
+ assert.match(await walking.getByRole('link',{name:'Santa Cruz proverb collection'}).getAttribute('href'),/^https:\/\/www\.soysantacruz\.com\.bo\//);
+ await walking.getByRole('button',{name:'Hear / Escuchar'}).click();
+ assert.deepEqual(await page.evaluate(()=>proverbVoice.at(-1)),['Poco a poco se anda lejos.','es-BO']);
+ await walking.getByRole('button',{name:'Copy / Copiar'}).click();
+ assert.equal(await page.evaluate(()=>proverbClipboard.at(-1)),'Poco a poco se anda lejos.');
+ await walking.getByRole('button',{name:'Speaking practice / Práctica oral'}).click();
+ assert.equal(await walking.locator('.dictionary-practice-target').textContent(),'Poco a poco se anda lejos.');
+ assert.equal(await walking.locator('.dictionary-practice-target').getAttribute('lang'),'es-BO');
+ assert.equal(await page.locator('#natural-result').textContent(),'Poco a poco, se llega lejos.');
+ assert.equal(await page.evaluate(()=>navigator.onLine),true);
+ assert.equal(await page.locator('#offline-use').isChecked(),false);
+ const requests=[];
+ page.on('request',request=>{if(new URL(request.url()).hostname==='api.mymemory.translated.net')requests.push(request.url());});
+ for(const english of ['en-US','en-GB']){
+  await page.locator('#translator-input').fill('');
+  await page.locator('#source-language-select').selectOption(english);
+  await page.locator('#target-language-select').selectOption('es-BO');
+  await page.locator('#translator-input').fill('With patience, you get far.');
+  await page.waitForFunction(()=>document.querySelector('#natural-result').textContent==='Con paciencia, llegas lejos.');
+  const general=alternatives.locator('.full-reader-alternative-card').filter({hasText:'La paciencia te lleva lejos.'});
+  await general.waitFor();
+  assert.match(await general.textContent(),/General wording · editorial/);
+  assert.equal(await general.getByRole('link').count(),0);
+  await page.locator('#swap-button').click();
+  assert.equal(await page.locator('#source-language-select').inputValue(),'es-BO');
+  assert.equal(await page.locator('#target-language-select').inputValue(),english);
+  assert.equal(await page.locator('#natural-result').textContent(),'With patience, you get far.');
+  const plain=alternatives.locator('.full-reader-alternative-card').filter({hasText:'Patience can take you a long way.'}).first();
+  await plain.waitFor();
+  assert.match(await plain.textContent(),/General wording · editorial/);
+  const regional=alternatives.locator('.full-reader-alternative-card').filter({hasText:'Poco a poco se anda lejos.'});
+  assert.equal(await regional.getByRole('button',{name:'Use this / Usar esta'}).count(),0,'Spanish comparisons do not replace English');
+ }
+ assert.deepEqual(requests,[],'reviewed alternatives do not depend on the online provider');
+ await page.evaluate(()=>{
+  Object.defineProperty(HablaOffline,'ready',{configurable:true,value:true});
+  HablaOffline.shouldUse=()=>true;
+  HablaOffline.translate=async()=>'Hay que lavar el mantel de cuadros.';
+  window.modelJobs=[];
+  HablaOffline.alternatives=(text,way)=>new Promise(resolve=>modelJobs.push({text,way,resolve}));
+ });
+ await page.locator('#translator-input').fill('');
+ await page.locator('#source-language-select').selectOption('en-GB');
+ await page.locator('#target-language-select').selectOption('es-BO');
+ await page.locator('#translator-input').fill('The checked tablecloth needs washing.');
+ await page.waitForFunction(()=>window.modelJobs.length===1);
+ await page.locator('#translation-full-text').click();
+ await page.locator('#full-reader-alternatives').evaluate(el=>el.open=true);
+ await page.locator('#full-reader-alternatives-list').getByRole('status').waitFor();
+ assert.equal(await page.evaluate(()=>modelJobs.length),1,'both alternatives views share one request');
+ await page.locator('#full-reader-reverse').click();
+ assert.equal(await page.locator('#translator-input').inputValue(),'Hay que lavar el mantel de cuadros.');
+ assert.equal(await page.locator('#natural-result').textContent(),'The checked tablecloth needs washing.');
+ await page.evaluate(()=>modelJobs[0].resolve(['El mantel cuadriculado está para lavar.']));
+ await page.waitForFunction(()=>modelJobs.length===2);
+ assert.deepEqual(await page.evaluate(()=>modelJobs.map(({text,way})=>[text,way])),[
+  ['The checked tablecloth needs washing.','en-ec'],['Hay que lavar el mantel de cuadros.','ec-en']
+ ]);
+ await page.evaluate(()=>modelJobs[1].resolve(['The checked tablecloth needs washing.','The checked tablecloth has to be washed.']));
+ const fullChoices=page.locator('#full-reader-alternatives-list .full-reader-alternative-card');
+ await fullChoices.getByText('The checked tablecloth has to be washed.',{exact:true}).waitFor();
+ assert.equal(await fullChoices.count(),1,'late and duplicate candidates are excluded');
+ await page.locator('#full-reader-close').click();
+ assert.deepEqual(await alternatives.locator('.full-reader-alternative-card > summary').allTextContents(),
+  ['The checked tablecloth has to be washed.']);
+ assert.equal(await page.locator('#natural-result').textContent(),'The checked tablecloth needs washing.');
  assert.deepEqual(errors,[],'no JS errors');
  await context.close();
  console.log(file+' '+width+'px full length pasted text, both expanding actions, paragraph preservation, source editing and Escape passed');

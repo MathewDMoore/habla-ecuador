@@ -33,7 +33,7 @@ for (const name of ['index.html','translator.html']) {
   const html = fs.readFileSync(file,'utf8').replace('<head>',`<head>\n  <script src="preview-session.js?v=${build}"></script>`);
   fs.writeFileSync(file, html);
 }
-for (const name of ['sw.js','offline-device.js','offline-worker.js']) {
+for (const name of ['sw.js','offline-device.js','offline-worker.js','app-updates.js']) {
   const file = path.join(root, name);
   let code = fs.readFileSync(file,'utf8').replaceAll('habla-ecuador-', 'habla-preview-integration-');
   if (name === 'sw.js') code = code.replace('const ASSETS = [',`const ASSETS = ["preview-session.js?v=${build}", `)

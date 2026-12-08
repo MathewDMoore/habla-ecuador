@@ -11,6 +11,10 @@ const root=path.resolve(__dirname,'..'),preview=fs.mkdtempSync(path.join(os.tmpd
   const sw=fs.readFileSync(path.join(preview,'sw.js'),'utf8');
   assert.ok(!sw.includes('habla-ecuador-'),'preview worker cannot delete or use production cache names');
   assert.ok(!sw.includes('caches.match('),'worker fallback searches its own shell cache');
+  for (const script of ['offline-device.js','offline-worker.js','app-updates.js']) {
+   const source=fs.readFileSync(path.join(preview,script),'utf8');
+   assert.ok(!source.includes('habla-ecuador-') && source.includes('habla-preview-integration-'),`${script} uses preview cache names`);
+  }
   browser=await playwright[process.env.HABLA_BROWSER_ENGINE||'chromium'].launch();
   const context=await browser.newContext({serviceWorkers:'block'}),page=await context.newPage();
   const errors=[];page.on('pageerror',error=>errors.push(error.message));

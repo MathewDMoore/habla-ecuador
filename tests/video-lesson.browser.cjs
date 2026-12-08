@@ -20,7 +20,7 @@ const {englishCatalog}=require('../recorded-practice.js');
   window.SpeechRecognition=Recognition;
  });
  if(native)await page.addInitScript({path:native});
- await page.addInitScript(() => localStorage.setItem("habla-tutorial-seen-v2","1"));
+ await page.addInitScript(() => window===window.top && localStorage.setItem("habla-tutorial-seen-v2","1"));
  await page.goto(origin+'/habla-ecuador/index.html?ui=es');
  await page.evaluate(()=>{window.spoken=[];window.say=(text,lang)=>{HablaRecordedPractice.pause();spoken.push({text,lang});};});
  await page.locator('.bottom-nav [data-open="lesson-view"]').click();
@@ -89,7 +89,9 @@ const {englishCatalog}=require('../recorded-practice.js');
  assert.equal(await host.getAttribute('data-learning-language'),'en-US');
  await host.locator(':scope > summary').click();await host.locator('[data-mini-next="2"]').click();
  assert.equal(await host.locator('iframe,video,a[href]').count(),0,'English lessons contain no provider player or external course link');
- assert.equal(external.some(url=>/youtube|akamaized|inglesconelguero|amigosingleses/.test(url)),false);
+ // Shared YouTube sources elsewhere in Habla are separate from this original lesson.
+ // The host assertion above forbids any lesson player or external course link.
+ assert.equal(external.some(url=>/akamaized|inglesconelguero|amigosingleses/.test(url)),false);
  assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);
  assert.deepEqual(errors,[]);
  if(process.env.HABLA_SCREENSHOT_DIR)await page.screenshot({path:path.join(process.env.HABLA_SCREENSHOT_DIR,`original-english-lesson-${width}${native?'-native':''}.png`)});

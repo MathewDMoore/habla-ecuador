@@ -2,7 +2,7 @@ const assert=require('node:assert/strict'),fs=require('fs'),path=require('path')
 const pw=require(process.env.HABLA_PLAYWRIGHT_MODULE||'playwright');
 (async()=>{const engine=process.env.HABLA_BROWSER_ENGINE||'chromium',browser=await pw[engine].launch(engine==='chromium'?{args:['--no-sandbox']}:{});
 try{const page=await browser.newPage({viewport:{width:390,height:844},serviceWorkers:'block'});
-await page.addInitScript(()=>{localStorage.setItem('habla-tutorial-seen-v2','1');localStorage.setItem('habla-lesson-language-v1','es-EC')});
+await page.addInitScript(()=>{window===window.top && localStorage.setItem('habla-tutorial-seen-v2','1');localStorage.setItem('habla-lesson-language-v1','es-EC')});
 await page.route('**/*',r=>{const u=new URL(r.request().url()),p=path.join(__dirname,'..',u.pathname.replace('/habla-ecuador/',''));
 if(u.hostname==='upload.wikimedia.org'&&u.pathname.includes('La_Cucaracha')&&process.env.HABLA_VERIFY_REMOTE_AUDIO==='1')return r.continue();
 return u.origin==='https://mathewdmoore.github.io'&&fs.existsSync(p)&&fs.statSync(p).isFile()?r.fulfill({path:p}):r.abort()});

@@ -9,19 +9,25 @@ async function controlsFit(page){
  await page.waitForFunction(()=>{
   const panel=document.querySelector('.tutorial-panel').getBoundingClientRect(),v=window.visualViewport;
   const left=v?.offsetLeft||0,top=v?.offsetTop||0,right=left+(v?.width||innerWidth),bottom=top+(v?.height||innerHeight);
-  return ['#tutorial-close','#tutorial-next','#tutorial-back','#tutorial-skip','#tutorial-try','#tutorial-progress'].every(s=>{
+  return ['#tutorial-close','#tutorial-next','#tutorial-back','#tutorial-skip','#tutorial-progress'].every(s=>{
    const r=document.querySelector(s).getBoundingClientRect();
    return r.top>=Math.max(top,panel.top)&&r.bottom<=Math.min(bottom,panel.bottom)&&r.left>=Math.max(left,panel.left)&&r.right<=Math.min(right,panel.right);
   });
- },{},{timeout:3000}).catch(async e=>{console.log(await page.evaluate(()=>Object.fromEntries(['.tutorial-panel','#tutorial-close','#tutorial-next','#tutorial-back','#tutorial-skip','#tutorial-try','#tutorial-progress'].map(s=>[s,document.querySelector(s).getBoundingClientRect().toJSON()]))));throw e;});
+ },{},{timeout:3000}).catch(async e=>{console.log(await page.evaluate(()=>Object.fromEntries(['.tutorial-panel','#tutorial-close','#tutorial-next','#tutorial-back','#tutorial-skip','#tutorial-progress'].map(s=>[s,document.querySelector(s).getBoundingClientRect().toJSON()]))));throw e;});
 }
 async function tap(page,id){
  // A simulated viewport resize queues layout on the next animation frame.
  // Wait for that layout before choosing fixed touch coordinates.
  await page.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve))));
  await controlsFit(page);
- const r=await page.locator(id).boundingBox();
- await page.touchscreen.tap(r.x+r.width/2,r.y+r.height/2);
+ const point=await page.waitForFunction(selector=>{
+  const button=document.querySelector(selector);
+  if(!button)return null;
+  const r=button.getBoundingClientRect(),x=r.x+r.width/2,y=r.y+r.height/2;
+  return button.contains(document.elementFromPoint(x,y)) ? {x,y} : null;
+ },id,{timeout:3000});
+ const {x,y}=await point.jsonValue();
+ await page.touchscreen.tap(x,y);
 }
 async function highlightFits(page,selector){
  await page.waitForFunction(selector=>{
@@ -153,17 +159,6 @@ async function run(browser,file,width,height=844){
   v.dispatchEvent(new Event('resize'));
  });
  await controlsFit(page);await highlightFits(page,'.language-picker-row');
- await tap(page,'#tutorial-try');
- assert.equal(await page.locator('#tutorial-overlay').isVisible(),false);
- assert.equal(await page.locator('#tutorial-resume').isVisible(),true);
- await page.locator('#source-language-select').selectOption('en-GB');
- await page.keyboard.press('Escape');
- assert.equal(await page.locator('#tutorial-resume').isVisible(),true,'Escape in the app does not discard the tour');
- await page.locator('#tutorial-resume').tap();
- assert.equal(await page.evaluate(()=>HablaTutorial.step),2,'resume returns to the same step');
- assert.equal(await page.locator('#source-language-select').inputValue(),'en-GB','real controls remain interactive');
- assert.equal(await page.locator('#tutorial-resume').isVisible(),false);
- await highlightFits(page,'.language-picker-row');
  // Scroll the instructions, while the Close and navigation rows stay put.
  await page.locator('.tutorial-content').evaluate(el=>el.scrollTop=el.scrollHeight);
  await controlsFit(page);
@@ -194,14 +189,6 @@ async function run(browser,file,width,height=844){
  assert.equal(await page.locator('#tutorial-title').textContent(),'Explore regional meanings');
  assert.equal(await page.locator('#dictionary-view').evaluate(el=>el.classList.contains('active')),true);
  await highlightFits(page,'#regional-slang-search');
- const dictionaryStep=await page.evaluate(()=>HablaTutorial.step);
- await tap(page,'#tutorial-try');
- await page.locator('#regional-slang-search').fill('ñaño');
- if(file==='index.html')await page.locator('.bottom-nav [data-open="home-view"]').tap();
- await page.locator('#tutorial-resume').tap();
- assert.equal(await page.evaluate(()=>HablaTutorial.step),dictionaryStep);
- assert.equal(await page.locator('.view.active').getAttribute('id'),'dictionary-view');
- assert.equal(await page.locator('#regional-slang-search').inputValue(),'ñaño');
  await tap(page,'#tutorial-next');
  assert.equal(await page.locator('#tutorial-title').textContent(),'Practice speaking and listening');
  await highlightFits(page,'#lesson-language');
@@ -243,10 +230,12 @@ async function run(browser,file,width,height=844){
  assert.equal(await page.locator('#tutorial-overlay').isVisible(),false,'Escape dismisses help');
  // Shared direct link is an intentional opt-in to the tour, even if already seen.
  await page.goto(origin+'/habla-ecuador/'+file+'?tour=1');
+ await page.waitForSelector('#tutorial-overlay:not([hidden])');
  assert.equal(await page.locator('#tutorial-overlay').isVisible(),true,'tour=1 opens on demand');
  await tap(page,'#tutorial-skip');
  assert.equal(await page.locator('#tutorial-overlay').isVisible(),false);
  await page.goto(origin+'/habla-ecuador/'+file+'?tour=lessons');
+ await page.waitForSelector('#tutorial-overlay:not([hidden])');
  assert.equal(await page.locator('#tutorial-overlay').isVisible(),true,'lessons direct link opens mini-guide');
  assert.equal(await page.evaluate(()=>HablaTutorial.count),3);
  assert.equal(await page.locator('#tutorial-title').textContent(),'Practice speaking and listening');

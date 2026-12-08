@@ -1,5 +1,20 @@
 const phrases = [
   {
+    en:"How are you doing?", es:"¿Cómo andas?", natural:"¿Cómo andas?",
+    exactMatch:true, sharedSpanish:true,
+    register:"Informal greeting · shared Spanish / Saludo informal",
+    note:"An informal question about how someone is doing, not necessarily how they walk. No country-exclusive claim. / Pregunta informal sobre cómo está alguien; no necesariamente sobre su manera de caminar.",
+    alternatives:{en:[
+      {text:"How are you?",label:"Neutral / Neutro",note:"¿Cómo estás? · Ordinary friendly greeting."},
+      {text:"How are things?",label:"Conversational / Conversacional",note:"¿Cómo van las cosas? · Asks how things are generally going."},
+      {text:"How’s it going?",label:"Casual / Informal",note:"¿Qué tal? · Relaxed greeting, not necessarily a request for details."}
+    ],es:[
+      {text:"¿Cómo estás?",label:"Neutral / Neutro",note:"How are you? · Informal singular address."},
+      {text:"¿Qué tal?",label:"Casual / Informal",note:"How’s it going? · Brief everyday greeting."},
+      {text:"¿Cómo te va?",label:"Conversational / Conversacional",note:"How are things going? · Asks about someone’s situation."}
+    ]}
+  },
+  {
     en:"Thank you.", us:"Thank you.", uk:"Thank you.",
     es:"Gracias.", natural:"Gracias.", exactMatch:true, sharedSpanish:true,
     register:"Everyday gratitude · shared Spanish",
@@ -102,15 +117,11 @@ const phrases = [
   { en:"I was cleared to go back to work today with no limitations, but I convinced the doctor to give me another week to recover.", es:"Hoy me autorizaron a volver al trabajo sin restricciones, pero convencí al doctor de que me diera una semana más para recuperarme.", natural:"Hoy me dieron el alta para volver al trabajo sin restricciones, pero convencí al doctor de que me diera una semana más para recuperarme.", note:"Me dieron el alta is natural for medical clearance. Para recuperarme sounds more idiomatic than a literal translation of healing time.", register:"Medical/work · neutral Ecuador", keys:["hoy me dieron el alta","me autorizaron a volver al trabajo"] },
 ];
 
-const APP_VERSION = "0.27.61 · build 272";
+const APP_VERSION = "0.27.68 · build 279";
 
 const TRANSLATOR_LANGUAGES = {
   "en-US": {label:"U.S. English", family:"en", voice:"en-US"},
   "en-GB": {label:"U.K. English", family:"en", voice:"en-GB"},
-  "en-CA": {label:"Canadian English (general English draft)", family:"en", voice:"en-CA"},
-  "en-AU": {label:"Australian English (general English draft)", family:"en", voice:"en-AU"},
-  "en-NZ": {label:"New Zealand English (general English draft)", family:"en", voice:"en-NZ"},
-  "en-IE": {label:"Irish English (general English draft)", family:"en", voice:"en-IE"},
   "es-EC": {label:"Ecuadorian Spanish", family:"es", voice:"es-EC"},
   "es-BO": {label:"Bolivian Spanish", family:"es", voice:"es-BO"},
   "es-MX": {label:"Mexican Spanish", family:"es", voice:"es-MX"},
@@ -298,7 +309,6 @@ function populateTranslatorLocales() {
       const choices = regions.map(region => family + "-" + region);
       choices.sort((a,b) => languageLabel(a).localeCompare(languageLabel(b),family));
       for (const locale of choices) {
-        if (Array.from(select.options).some(option => (typeof option === "string" ? option : option.value) === locale)) continue;
         const flag = Array.from(locale.slice(3), letter => String.fromCodePoint(127397 + letter.charCodeAt(0))).join("");
         group.append(new Option(flag + " " + languageLabel(locale), locale));
       }
@@ -320,15 +330,10 @@ function languageLabel(code) {
   return TRANSLATOR_LANGUAGES[code]?.label || code;
 }
 
-// These are generic editorial baselines, not verified country-dialect translations.
-function englishBaseVariant(code) {
-  return ["en-GB","en-AU","en-NZ","en-IE"].includes(code) ? "uk" : "us";
-}
-
 function syncLanguagePair({persist=true}={}) {
   wholeDocumentTools?.pause('Paused because the language settings changed. Saved progress keeps its original languages.');
   direction = translatorRoute();
-  englishVariant = englishBaseVariant(languageFamily(targetLanguage) === "en" ? targetLanguage : sourceLanguage);
+  englishVariant = targetLanguage === "en-GB" || (languageFamily(targetLanguage) !== "en" && sourceLanguage === "en-GB") ? "uk" : "us";
   if (persist) localStorage.setItem(TRANSLATOR_PAIR_STORAGE_KEY, JSON.stringify({source:sourceLanguage,target:targetLanguage}));
   const sourceSelect = $("#source-language-select");
   const targetSelect = $("#target-language-select");
@@ -358,7 +363,7 @@ let savedLanguagePair = (() => {
 let sourceLanguage = TRANSLATOR_LANGUAGES[savedLanguagePair.source] ? savedLanguagePair.source : "en-US";
 let targetLanguage = TRANSLATOR_LANGUAGES[savedLanguagePair.target] ? savedLanguagePair.target : "es-EC";
 let direction = TRANSLATOR_LANGUAGES[sourceLanguage].family === "en" && TRANSLATOR_LANGUAGES[targetLanguage].family === "es" ? "en-ec" : "ec-en";
-let englishVariant = englishBaseVariant(TRANSLATOR_LANGUAGES[targetLanguage].family === "en" ? targetLanguage : sourceLanguage);
+let englishVariant = (targetLanguage === "en-GB" || (TRANSLATOR_LANGUAGES[targetLanguage].family !== "en" && sourceLanguage === "en-GB")) ? "uk" : "us";
 let translationPurpose = localStorage.getItem(TRANSLATION_PURPOSE_STORAGE_KEY) === "academic" ? "academic" : "everyday";
 let voiceRate = readVoiceRate();
 let lessonStep = 1;
@@ -464,7 +469,6 @@ function speakerRegionProfile(name) {
 }
 const PERSON_COUNTRY_LABELS = {
   "en-US":"United States / Estados Unidos", "en-GB":"United Kingdom / Reino Unido",
-  "en-CA":"Canada / Canadá", "en-AU":"Australia", "en-NZ":"New Zealand / Nueva Zelanda", "en-IE":"Ireland / Irlanda",
   "es-EC":"Ecuador", "es-BO":"Bolivia", "es-MX":"Mexico / México", "es-VE":"Venezuela",
   "es-PE":"Peru / Perú", "es-CO":"Colombia", "es-CU":"Cuba", "es-AR":"Argentina",
   "es-CL":"Chile", "es-CR":"Costa Rica", "es-DO":"Dominican Republic / República Dominicana",
@@ -474,10 +478,6 @@ const PERSON_COUNTRY_LABELS = {
 };
 // Country-specific suggestions from country-region-data (MIT); see docs/region-data-license.txt.
 const PERSON_REGION_OPTIONS = {
-  "en-CA": ["Alberta","British Columbia","Manitoba","New Brunswick","Newfoundland and Labrador","Northwest Territories","Nova Scotia","Nunavut","Ontario","Prince Edward Island","Quebec","Saskatchewan","Yukon"],
-  "en-AU": ["Australian Capital Territory","New South Wales","Northern Territory","Queensland","South Australia","Tasmania","Victoria","Western Australia"],
-  "en-NZ": ["Auckland","Bay of Plenty","Canterbury","Gisborne","Hawke’s Bay","Manawatū-Whanganui","Marlborough","Nelson","Northland","Otago","Southland","Taranaki","Tasman","Waikato","Wellington","West Coast"],
-  "en-IE": ["Connacht","Leinster","Munster","Ulster"],
   "en-US": [
     "Alabama",
     "Alaska",
@@ -3023,6 +3023,11 @@ function startInputMicrophone({append=false}={}) {
   const label=languageLabel(sourceLanguage);
   const priorText=append ? ($("#translator-input")?.value || "") : "";
   let receivedWords=false,failed=false;
+  const translateDraft = () => {
+    translatorDictationNeedsReview = false;
+    setTranslatorMicFeedback("Translating this draft automatically. Recognition may be incomplete; check the words or use Add missing words. / Traduciendo este borrador automáticamente. El dictado puede estar incompleto; revisa el texto o añade palabras.",false,true);
+    renderTranslation();
+  };
   setTranslatorMicFeedback("Starting microphone… " + label);
   startListening({way:direction,lang:locale,button,
     onStart:()=>setTranslatorMicFeedback("Microphone started. Speak clearly, then tap again to finish."),
@@ -3034,7 +3039,11 @@ function startInputMicrophone({append=false}={}) {
       setTranslatorMicFeedback(recognitionErrorMessage(error),false,true);
     },
     onEnd:()=>{
-      if (!receivedWords && !failed) {
+      if (receivedWords && translatorDictationNeedsReview) {
+        // An empty last recognition update can leave the last visible words
+        // in the editor without a committed transcript.
+        translateDraft();
+      } else if (!receivedWords && !failed) {
         setTranslatorMicFeedback("No words recognized. Existing words are preserved. Try again or use keyboard dictation.",false,true);
         if(append) $("#translator-input").value=priorText;
       }
@@ -3061,10 +3070,7 @@ function startInputMicrophone({append=false}={}) {
       } else if (metadata.provisional) {
         // Translate an ended session automatically, retaining its uncertainty
         // and the editable original rather than requiring a confirmation tap.
-        translationRequest += 1;
-        translatorDictationNeedsReview = false;
-        setTranslatorMicFeedback("Translating this draft automatically. Recognition may be incomplete; check the words or use Add missing words. / Traduciendo este borrador automáticamente. El dictado puede estar incompleto; revisa el texto o añade palabras.",false,true);
-        renderTranslation();
+        translateDraft();
       } else {
         translatorDictationNeedsReview = false;
         setTranslatorMicFeedback("Recognized words received. Check for missing or changed words. Use Add missing words to continue.");
@@ -3173,10 +3179,8 @@ function refineAcademicEnglish(text, source="") {
 }
 
 function convertEnglishVariety(text, target=targetLanguage, options={}) {
-  // Other English-country choices currently use an explicitly labelled general baseline.
-  const baseline = englishBaseVariant(target) === "uk" ? "en-GB" : "en-US";
   if (typeof HablaEnglish !== "undefined") {
-    const adapted=HablaEnglish.adapt(text,baseline,options).text;
+    const adapted=HablaEnglish.adapt(text,target,options).text;
     return HablaEnglish.preserveCompleteSolutions(adapted,options.source);
   }
   if (target !== "en-US" && target !== "en-GB") return text;
@@ -3188,7 +3192,7 @@ function convertEnglishVariety(text, target=targetLanguage, options={}) {
     ["favorite","favourite"],["favorites","favourites"],["traveling","travelling"],
     ["traveled","travelled"],["program","programme"]
   ];
-  const pairs = baseline === "en-GB" ? ukPairs : ukPairs.map(([us,uk]) => [uk,us]);
+  const pairs = target === "en-GB" ? ukPairs : ukPairs.map(([us,uk]) => [uk,us]);
   return pairs.reduce((result,[from,to]) => result.replace(new RegExp(`\\b${from}\\b`,"gi"), match => {
     if (match === match.toUpperCase()) return to.toUpperCase();
     if (match[0] === match[0].toUpperCase()) return `${to[0].toUpperCase()}${to.slice(1)}`;
@@ -3203,6 +3207,17 @@ function translationFailure(code, detail="", status=0) {
   return error;
 }
 
+// The free memory service sometimes returns a texting abbreviation for a
+// complete sentence. Do not silently present it as ordinary English, and do
+// not replace it with an invented meaning. Reviewed local translations are
+// resolved earlier and do not need this external service.
+function unrequestedTextingShorthand(draft,source,{way="ec-en",purpose="everyday"}={}) {
+  if(purpose==="academic"||way!=="ec-en")return false;
+  const shortcode=/^(?:ty|thx|thnx|tnx|tks|tysm)[.!?]*$/i;
+  return shortcode.test(String(draft||"").trim()) &&
+    !shortcode.test(String(source||"").trim());
+}
+
 function translationErrorMessage(error) {
   const messages = {
     research_limit:["This section is too long.", "Use at most 8,000 characters and 20 translation segments. Your source text is preserved."],
@@ -3211,13 +3226,24 @@ function translationErrorMessage(error) {
     timeout:["The translation service took too long.", "Tap Retry translation. Completed segments will be reused while this page is open."],
     offline:["You appear to be offline.", "New text can be translated offline after downloading the pack. Your source text is preserved."],
     offline_unsupported:["This browser cannot store or run the offline pack.", "Open Habla in Safari to download the pack. On-device only keeps your text off the online service."],
-    offline_pack:["Download the offline pack first.", "Connect, tap Download offline pack, and keep the page open until it is ready. On-device mode never sends your text to the online service."],
-    offline_engine:["On-device translation could not finish.", "Your source text is preserved. Retry with a shorter section; reload if the device ran out of memory. No online service was used."],
+    offline_pack:["The offline pack is unavailable.", "Connect to the internet and retry, or open Offline translation to download or validate the pack. Your source text is preserved."],
+    offline_engine:["On-device translation could not finish.", "Your source text is preserved. Open Offline translation to check or repair the pack, then retry. On-device only never falls back to the online service."],
     network:["The translation service could not be reached.", "The browser did not receive a response. This may be a connection or access problem; a daily quota has not been confirmed. Tap Retry translation when connected."],
     invalid_response:["The service returned an unreadable response.", "Tap Retry translation. Your source text is preserved."],
+    unreliable_response:["The translation result looks unreliable.", "The engine returned texting shorthand in place of ordinary wording. Habla kept your source text and did not invent a replacement. Retry or consult the regional dictionary."],
     request_limit:["The service rejected a translation segment.", "Use a shorter section and retry. Your source text is preserved."],
     service:["The service rejected this translation.", "Retry later. Your source text is preserved."]
   };
+  if (error?.code === "offline_pack") {
+    if (typeof HablaOffline !== "undefined" && HablaOffline.onDeviceOnly) return {
+      title:"On-device only is enabled, but the offline pack is unavailable.",
+      help:"Open Offline translation to download or validate the pack. To use the online service instead, turn off On-device only and retry. This sends your source text to MyMemory."
+    };
+    if (typeof navigator !== "undefined" && navigator.onLine === false) return {
+      title:"Habla reports no connection and the offline pack is unavailable.",
+      help:"Reconnect and retry. For offline translation, download or validate the pack when connected. Your source text is preserved."
+    };
+  }
   const [title, help] = messages[error?.code] || messages.service;
   const detail = ["quota","rate_limit","service","request_limit","offline_engine"].includes(error?.code)
     ? String(error.message || "").replace(/https?:\/\/\S+/g,"[service link]").slice(0,240) : "";
@@ -3225,13 +3251,13 @@ function translationErrorMessage(error) {
 }
 
 const translationChunkCache = new Map();
-async function requestTranslationChunk(text, way=direction, purpose=translationPurpose, receiveAlternatives, forceFresh=false) {
+async function requestTranslationChunk(text, way=direction, purpose=translationPurpose, receiveAlternatives) {
   const pair = way === "en-ec" ? "en|es" : "es|en";
   const protectedText = purpose === "academic" ? protectResearchTokens(text) : {text,restore:value=>value};
   // Never truncate text to fit a request. The caller splits the whole passage.
   if (utf8Length(protectedText.text) > 500) throw translationFailure("request_limit", "Segment exceeds 500 UTF-8 bytes.");
   const key = JSON.stringify([pair,purpose,text]);
-  const request = (forceFresh ? undefined : translationChunkCache.get(key)) || (async () => {
+  const request = translationChunkCache.get(key) || (async () => {
     const controller = new AbortController();
     const timeout = setTimeout(() => controller.abort(), 20000);
     try {
@@ -3254,13 +3280,18 @@ async function requestTranslationChunk(text, way=direction, purpose=translationP
       if (!response.ok || status >= 400 || typeof output !== "string" || !output.trim()) throw translationFailure("service",detail,status);
       // Provider warnings must never become editable 'translations'.
       if (/^MYMEMORY WARNING/i.test(output.trim())) throw translationFailure("service",detail,status);
+      const wording=decodeTranslation(output);
+      if(unrequestedTextingShorthand(wording,text,{way,purpose}))
+        throw translationFailure("unreliable_response","Unrequested shorthand returned by the translation provider");
       if(typeof HablaOffline!=="undefined")HablaOffline.reportOnlineSuccess?.();
       return {
-        text:protectedText.restore(decodeTranslation(output)),
+        text:protectedText.restore(wording),
         alternatives:purpose !== "academic" && Array.isArray(payload.matches) ? payload.matches
           .filter(match => typeof match?.translation === "string" && typeof match.segment === "string"
              && normalize(match.segment) === normalize(text) && Number(match.match) >= 0.98)
-          .slice(0,12).map(match => decodeTranslation(match.translation)) : []
+          .slice(0,12).map(match => decodeTranslation(match.translation))
+          .filter(wording=>!unrequestedTextingShorthand(wording,text,{way,purpose}) &&
+             !/^MYMEMORY WARNING/i.test(wording.trim())) : []
       };
     } catch(error){if(typeof HablaOffline!=="undefined")HablaOffline.reportOnlineFailure?.();throw error;} finally { clearTimeout(timeout); }
   })();
@@ -3312,6 +3343,9 @@ function reviewedCourtesyTranslation(text, {source, target, purpose="everyday"}=
 // Only exact, reviewed sentences are replaced here. Never reinterpret an
 // arbitrary insult or label the wording as specific to Ecuador without evidence.
 function reviewedMeaningTranslation(text,{source,target,purpose="everyday"}={}) {
+  const proverb = typeof HablaSpanishContext === "undefined" ? null :
+    HablaSpanishContext.reviewedProverb(text,{source,target,purpose});
+  if (proverb) return proverb;
   const senses = typeof HablaSpanishContext === "undefined" ? [] : HablaSpanishContext.dictionaryMeanings(text,{source,target,purpose});
   if (senses.length && senses[0].local !== false &&
       !HablaSpanishContext.wordMeanings(text,{source,target,purpose}).length &&
@@ -3325,6 +3359,61 @@ function reviewedMeaningTranslation(text,{source,target,purpose="everyday"}={}) 
   if(purpose==="academic" || languageFamily(source)!=="es" || languageFamily(target)!=="en")return null;
   const clean=String(text).normalize("NFD").replace(/\p{M}/gu,"").toLowerCase()
     .replace(/[.!?¡¿]/g,"").replace(/\s+/g," ").trim();
+  // Interpret bacán by the noun being described, not by copying an
+  // unrelated provider match. In ASALE the adjective "excellent" is recorded
+  // for Cuba/Ecuador/Peru/Chile; Bolivia separately has a "wealthy person"
+  // noun sense. The latter cannot describe how a concert went.
+  // This is a contextual translation, not evidence of Bolivian adjective usage.
+  const eventPraise=/^(el|la) (concierto|evento|festival|espectaculo|show|fiesta|pelicula) (estuvo|fue|esta|es) (bacan|bacana|bacano)$/.exec(clean);
+  const events={
+    concierto:{article:"el",english:"concert"},
+    evento:{article:"el",english:"event"},
+    festival:{article:"el",english:"festival"},
+    espectaculo:{article:"el",english:"show"},
+    show:{article:"el",english:"show"},
+    fiesta:{article:"la",english:"party"},
+    pelicula:{article:"la",english:"movie"}
+  };
+  if(eventPraise && events[eventPraise[2]].article===eventPraise[1]){
+    const event=events[eventPraise[2]].english;
+    const tense=/^(estuvo|fue)$/.test(eventPraise[3])?"was":"is";
+    const subject=`The ${event}`;
+    const adjective=target==="en-GB"?"brilliant":"awesome";
+    const evidence=typeof HablaRegionalVocabulary!=="undefined"
+      ? HablaRegionalVocabulary.find(item=>item.id==="v116-bacan-excellent") : null;
+    const primary=event==="concert"&&tense==="was"
+      ? (target==="en-GB"?evidence?.exampleUk:evidence?.exampleUs)||`${subject} ${tense} ${adjective}.`
+      : `${subject} ${tense} ${adjective}.`;
+    return {
+      text:primary,
+      literal:"bacán = excellent / great in this praise context; a separate Bolivian noun sense means a wealthy person.",
+      alternatives:[
+        {text:`${subject} ${tense} great.`,label:"Natural / Natural",note:"Neutral everyday praise in U.S. and U.K. English."},
+        {text:`${subject} ${tense} fantastic.`,label:"Enthusiastic / Entusiasta",note:"Stronger positive reaction, appropriate to an enjoyable event."},
+        {text:`${subject} ${tense} amazing.`,label:"Expressive / Expresivo",note:"A warmer, enthusiastic alternative."}
+      ],
+      note:`This sentence praises an event, so ${eventPraise[4]} is interpreted as awesome/brilliant, not as a name or a wealthy person. ${eventPraise[4]==="bacana" && events[eventPraise[2]].article==="el" ? "With the masculine event noun, the source may have a gender-agreement mismatch; the learner’s exact words are preserved. " : ""}ASALE documents positive bacán/bacana and bacano/bacana adjective senses in certain countries, and a different wealthy-person noun in Bolivia. This contextual translation does not establish regional use in every selected country.`,
+      url:evidence?.url||"https://www.asale.org/damer/bac%C3%A1n"
+    };
+  }
+  // Example verified for its intended sense by the learner, NOT a dictionary
+  // attribution for the individual phonetic words. Keep the original audible
+  // approximation editable and never apply this to unrelated sentences.
+  // ASALE pijudo: Gu/Ho/ES/Ni = excellent, among other senses.
+  // ASALE pitudo: Mx = high-pitched (voice/sound), NOT "badass".
+  if(/^los pintores\s+(?:riatudos|pitudos)\s*,\s*vergudos\s*,\s*pijudos\s+for\s*ever$/.test(clean)){
+    return {
+      text:"Badass, hardcore, cool-as-hell painters, forever.",
+      literal:"Contextual interpretation selected by the learner; not a verified word-by-word gloss.",
+      alternatives:[
+        {text:"These painters are badass, hardcore, and cool as hell, forever.",label:"Natural slogan / Lema natural",note:"Preserves the strong approving tone without the pause before forever."},
+        {text:"Those badass, hardcore painters, forever!",label:"Shorter and punchier / Más contundente",note:"A freer, enthusiastic English rendering; it compresses the three descriptions."},
+        {text:"Hardcore painters for life!",label:"Very free adaptation / Adaptación libre",note:"A slogan-style alternative; for life is a nonliteral equivalent of forever here."}
+      ],
+      url:"https://www.asale.org/damer/pijudo",
+      note:"You wrote what you heard. This complete phrase has a learner-confirmed intended meaning, not independently verified spelling or region. The form riatudos is an unverified phonetic approximation; pitudos must not automatically be read as badass (ASALE records a Mexican high-pitched voice/sound sense of pitudo). Pijudo has positive senses such as excellent in Guatemala, Honduras, El Salvador and Nicaragua, and other different senses. Vergudos and the surrounding expression need speaker/context verification. The English words for ever are interpreted as forever here. Your original text is preserved."
+    };
+  }
   if(!/^no soy increiblemente inteligente,? pero no soy un imbecil$/.test(clean))return null;
   return {
     text:"I'm not incredibly intelligent, but I'm not an idiot.",
@@ -3337,12 +3426,23 @@ function reviewedMeaningTranslation(text,{source,target,purpose="everyday"}={}) 
   };
 }
 
-async function requestGeneralTranslation(text, way=direction, {purpose=translationPurpose, source=sourceLanguage, target=targetLanguage, isCurrent=()=>true, onDevice=typeof HablaOffline !== "undefined" && HablaOffline.shouldUse(), inputType, chunkProgress, musicSourceMode, receiveAlternatives, forceFresh=false}={}) {
+async function requestGeneralTranslation(text, way=direction, {purpose=translationPurpose, source=sourceLanguage, target=targetLanguage, isCurrent=()=>true, onDevice=typeof HablaOffline !== "undefined" && HablaOffline.shouldUse(), inputType, chunkProgress, musicSourceMode, receiveAlternatives}={}) {
   if (text.length > 8000) throw translationFailure("research_limit");
+  const gesture=typeof HablaSpanishContext!=="undefined" ? HablaSpanishContext.gestureExpression(text,{source,target,purpose}) : null;
+  if(gesture) {
+    if(!isCurrent())throw translationFailure("superseded");
+    return gesture.text;
+  }
   const reviewedMeaning = reviewedMeaningTranslation(text,{source,target,purpose});
   if (reviewedMeaning !== null) {
     if (!isCurrent()) throw translationFailure("superseded");
     return reviewedMeaning.text;
+  }
+  const reviewedExample = typeof HablaSpanishContext!=="undefined" && languageFamily(source)==="es"
+    ? HablaSpanishContext.reviewedExample(text,{source,target,purpose}) : null;
+  if (reviewedExample) {
+    if (!isCurrent()) throw translationFailure("superseded");
+    return reviewedExample.text;
   }
   const reviewedCourtesy = reviewedCourtesyTranslation(text,{source,target,purpose});
   if (reviewedCourtesy !== null) {
@@ -3426,8 +3526,10 @@ async function requestGeneralTranslation(text, way=direction, {purpose=translati
     if (!isCurrent()) throw translationFailure("superseded");
     const cached=chunk.separator?undefined:chunkProgress?.read(index,chunk.text);
     const reviewedPart=chunk.separator?null:reviewedCourtesyTranslation(chunk.text,{source,target,purpose});
-    const draft=chunk.separator ? chunk.text : reviewedPart !== null ? reviewedPart : cached !== undefined ? cached : (onDevice ? await HablaOffline.translate(chunk.text,way) : await requestTranslationChunk(chunk.text,way,purpose,captureAlternatives,forceFresh));
+    const draft=chunk.separator ? chunk.text : reviewedPart !== null ? reviewedPart : cached !== undefined ? cached : (onDevice ? await HablaOffline.translate(chunk.text,way) : await requestTranslationChunk(chunk.text,way,purpose,captureAlternatives));
     if (!isCurrent()) throw translationFailure("superseded");
+    if(!chunk.separator && unrequestedTextingShorthand(draft,chunk.text,{way,purpose}))
+      throw translationFailure("unreliable_response","Texting shorthand returned in place of ordinary language");
     if(!chunk.separator&&cached===undefined)chunkProgress?.write(index,chunk.text,draft);
     let contextualDraft=(image||music)&&way==='ec-en'&&!chunk.separator?refineImageEnglish(draft,chunk.text,text,{musicContext:music}):draft;
     if(way==='ec-en'&&!chunk.separator&&purpose!=='academic'&&typeof HablaSpanishContext!=='undefined')contextualDraft=HablaSpanishContext.refine(contextualDraft,chunk.text,{purpose}).text;
@@ -4104,14 +4206,13 @@ async function renderTranslation({allowImported=false, allowMusic=false}={}) {
   const ecuadorLocalRoute = (direction === "en-ec" && targetLanguage === "es-EC") || (direction === "ec-en" && sourceLanguage === "es-EC");
   const matchedPhrase = translationPurpose === "academic" || autoMusic ? null : preservedEntry || matchPhrase($("#translator-input").value);
   const phrase = ecuadorLocalRoute || matchedPhrase?.sharedSpanish ? matchedPhrase : null;
-  // Reviewed single-word slang takes the display path directly. Do not let a
-  // machine response, a cached draft or a broad phrase candidate override it.
-  // Attach the very same reviewed alternatives to this completed translation.
+  // Reviewed meanings take the display path directly so a machine draft or
+  // broad phrase match cannot override the evidence-linked result.
   const reviewedMeaning = !autoMusic ? reviewedMeaningTranslation(sourceText,requestContext) : null;
   if (reviewedMeaning) {
     if (!current()) return;
     result.hidden=false; missing.hidden=true;
-    $("#translation-result .result-label").textContent=`${languageLabel(targetLanguage)} · meaning reviewed`;
+    $("#translation-result .result-label").textContent=`${languageLabel(targetLanguage)} · ${reviewedMeaning.label || "meaning reviewed"}`;
     setEditableTranslation(sourceText,reviewedMeaning.text,{reviewedAlternatives:reviewedMeaning.alternatives});
     $("#literal-result").textContent=reviewedMeaning.literal;
     if ($("#english-comparison")) $("#english-comparison").hidden=true;
@@ -4119,12 +4220,31 @@ async function renderTranslation({allowImported=false, allowMusic=false}={}) {
     if (languageFamily(sourceLanguage) === "en" && /^burr[.,!?]*$/i.test(sourceText) && $("#translation-spelling-help")) {
       $("#translation-spelling-help").hidden = false;
     }
-    if (reviewedMeaning.url) {
+    const references=reviewedMeaning.references || (reviewedMeaning.url ? [{name:"Source / Fuente",url:reviewedMeaning.url}] : []);
+    for (const {name,url} of references) {
       const link=document.createElement("a");
-      link.href=reviewedMeaning.url; link.target="_blank"; link.rel="noopener noreferrer";
-      link.textContent=" Source / Fuente";
+      link.href=url; link.target="_blank"; link.rel="noopener noreferrer";
+      link.textContent=" " + name;
       $("#usage-note").append(link);
     }
+    return;
+  }
+  const reviewedExample = !autoMusic && translationPurpose !== "academic" && languageFamily(sourceLanguage)==="es"
+    ? HablaSpanishContext.reviewedExample(sourceText,requestContext) : null;
+  if(reviewedExample){
+    if(!current())return;
+    result.hidden=false;missing.hidden=true;
+    $("#translation-result .result-label").textContent=`${languageLabel(targetLanguage)} · source-linked regional example`;
+    setEditableTranslation(sourceText,reviewedExample.text,{
+      reviewedAlternatives:reviewedExample.alternatives,
+      reviewedExampleId:reviewedExample.exampleId
+    });
+    $("#literal-result").textContent=reviewedExample.literal;
+    $("#usage-note").textContent=reviewedExample.note;
+    const sourceLink=document.createElement("a");
+    sourceLink.href=reviewedExample.url;sourceLink.target="_blank";sourceLink.rel="noopener noreferrer";
+    sourceLink.textContent=" Dictionary source / Fuente";
+    $("#usage-note").append(sourceLink);
     return;
   }
   const reviewedInsult = !autoMusic && translationPurpose !== "academic"
@@ -4145,8 +4265,9 @@ async function renderTranslation({allowImported=false, allowMusic=false}={}) {
   }
   if (!phrase) {
     const embeddedSlang = autoMusic ? {text:sourceText,entries:[]} : prepareEmbeddedEcuadorianSlang(sourceText,direction);
-    const onDevice = Boolean((allowImported&&wholeDocumentTools?.usesDevice())
+    let onDevice = Boolean((allowImported&&wholeDocumentTools?.usesDevice())
       || (typeof HablaOffline !== "undefined" && HablaOffline.shouldUse()));
+    let usedOfflineRecovery = false;
     result.hidden = false;
     missing.hidden = true;
     $("#translation-result .result-label").textContent = translationPurpose === "academic"
@@ -4163,8 +4284,22 @@ async function renderTranslation({allowImported=false, allowMusic=false}={}) {
     try {
       const inputType=importedDocument?.kind==='image'?'image':musicInput?'music':undefined;
       let providerAlternatives = [];
-      const translated = await requestGeneralTranslation(embeddedSlang.text,direction,{isCurrent:current,onDevice,inputType,
-        receiveAlternatives:embeddedSlang.text === sourceText ? choices => { providerAlternatives = choices; } : undefined});
+      const options={isCurrent:current,onDevice,inputType,
+        receiveAlternatives:embeddedSlang.text === sourceText ? choices => { providerAlternatives = choices; } : undefined};
+      let translated;
+      try {
+        translated = await requestGeneralTranslation(embeddedSlang.text,direction,options);
+      } catch (error) {
+        // A validated local pack can recover an unavailable online service.
+        // Never reverse this fallback: on-device-only text stays on device.
+        const recoverable=["offline","network","timeout","quota","rate_limit","service","invalid_response"].includes(error?.code);
+        if(onDevice || !current() || !recoverable || typeof HablaOffline === "undefined" || !HablaOffline.ready)throw error;
+        onDevice=true;
+        usedOfflineRecovery=true;
+        providerAlternatives=[];
+        $("#usage-note").textContent="Online translation unavailable; translating with the validated offline pack. / Servicio no disponible; traduciendo con el paquete sin conexión validado.";
+        translated=await requestGeneralTranslation(embeddedSlang.text,direction,{...options,onDevice:true,receiveAlternatives:undefined});
+      }
       if (!current()) return;
       if (!autoMusic && translated.trim().toLowerCase() === sourceText.toLowerCase()) {
         const elsewhere=HablaSpanishContext.dictionaryMeanings(sourceText,requestContext);
@@ -4247,14 +4382,22 @@ async function renderTranslation({allowImported=false, allowMusic=false}={}) {
         $("#literal-result").textContent = documentedInsult.literal;
         $("#usage-note").innerHTML = `<strong>${escapeHtml(documentedInsult.register)}</strong><span>${escapeHtml(documentedInsult.scope)} ${escapeHtml(documentedInsult.note)} <a href="${escapeHtml(documentedInsult.url)}" target="_blank" rel="noopener noreferrer">ASALE · Dictionary of Americanisms</a></span>`;
       }
+      const gestureMeaning = !autoMusic && HablaSpanishContext.gestureExpression(sourceText,requestContext);
+      if(gestureMeaning) {
+        $("#translation-result .result-label").textContent = languageLabel(targetLanguage) + " · gesture expression";
+        $("#literal-result").textContent = gestureMeaning.register;
+        $("#usage-note").innerHTML = "<strong>"+escapeHtml(gestureMeaning.note)+"</strong><span>"+escapeHtml(gestureMeaning.scope)+' <a href="'+gestureMeaning.url+'" target="_blank" rel="noopener noreferrer">RAE · checked gesture sense</a></span>';
+      }
       if(regionalIdiom?.preferIdiomatic) {
         $("#translation-result .result-label").textContent = `${languageLabel(targetLanguage)} · Guayaquil idiom`;
         $("#literal-result").textContent = "Local editorial expression";
         $("#usage-note").textContent = regionalIdiom.note;
       }
-      if (onDevice && !regionalIdiom?.preferIdiomatic && !referenceMatch && !localVulgarity && !localIndifference && !documentedInsult && !wordMeanings.length) {
+      if (onDevice && !gestureMeaning && !regionalIdiom?.preferIdiomatic && !referenceMatch && !localVulgarity && !localIndifference && !documentedInsult && !wordMeanings.length) {
         $("#literal-result").textContent += " · On-device machine draft";
-        $("#usage-note").innerHTML += "<p>Translated on this device without the online service. Review regional wording and research terminology.</p>";
+        $("#usage-note").innerHTML += usedOfflineRecovery
+          ? "<p>The online service was attempted but could not finish. This draft was completed on this device. Review regional wording and research terminology.</p>"
+          : "<p>Translated on this device without the online service. Review regional wording and research terminology.</p>";
       }
     } catch (error) {
       if (!current()) return;
@@ -4266,7 +4409,13 @@ async function renderTranslation({allowImported=false, allowMusic=false}={}) {
       lastCompletedTranslation = null;
       const message = translationErrorMessage(error);
       $("#no-result p").textContent = message.title;
-      $("#no-result small").textContent = message.help;
+      const repairNeeded = onDevice && typeof HablaOffline !== "undefined" && HablaOffline.repairNeeded;
+      $("#no-result small").textContent = (usedOfflineRecovery
+        ? "The online service failed, and on-device recovery could not finish. " : "") + (repairNeeded
+        ? "Repair the offline pack while connected, then retry. On-device only keeps your text off the online service. Your source text is preserved."
+        : message.help);
+      $("#natural-result").textContent = "";
+      if ($("#translation-edit-status")) $("#translation-edit-status").textContent = "Translation failed. Your source text is preserved.";
       $("#no-result").dataset.translationError = error.code || "service";
       if ($("#retry-translation")) $("#retry-translation").hidden = false;
 
@@ -4481,61 +4630,6 @@ function previewScreenshotText(extracted,guard) {
 function bindDocumentTools() {
   if (!$("#choose-document")) return;
   $("#compare-english").disabled = true;
-
-  // Pasted research joins the same recoverable whole-paper queue as imported files.
-  // A paste never sends text until the learner explicitly taps this action.
-  const pastedResearchStatus = $("#pasted-paper-status");
-  $("#translate-pasted-paper")?.addEventListener("click", () => {
-    const input = $("#translator-input");
-    const original = input.value;
-    const report = message => { if (pastedResearchStatus) pastedResearchStatus.textContent = message; };
-    if (!original.trim()) { report("Paste your research text into the field above first."); return; }
-    if (documentLoading || documentImportActive || wholeDocumentTools?.runner?.busy) {
-      report("Finish or close the current document before starting another paper. Saved progress is preserved.");
-      return;
-    }
-    if (original.length > 200000) {
-      report("This paper exceeds 200,000 characters. Split it into separate papers before translating. Your pasted text is unchanged.");
-      return;
-    }
-    if (!wholeDocumentTools || typeof HablaWholeDocument === "undefined") {
-      report("The whole-paper translator is unavailable. Your research text has not been changed.");
-      return;
-    }
-    const route = {sourceLanguage,targetLanguage,purpose:"academic",
-      onDevice:typeof HablaOffline !== "undefined" && HablaOffline.shouldUse()};
-    const name = "Pasted research - " + new Date().toISOString().slice(0,10) + ".txt";
-    let sections;
-    try {
-      sections = safeDocumentSections(original);
-      // Validate supported language pairs and progress limits before replacing any UI.
-      HablaWholeDocument.create({name,sections},route);
-    } catch (error) { report(error.message || "This research text could not be prepared."); return; }
-    wholeDocumentTools.pause("Preparing the pasted paper. Previously saved progress is unchanged.");
-    cancelMusicListening();
-    musicTranscriptReview = false;
-    musicCapturedText = "";
-    updateMusicListenLabel();
-    documentImportController?.abort();
-    documentImportController = undefined;
-    documentImportRequest++;
-    clearTimeout(translationTimer);
-    translationRequest++;
-    stopSpeechPlayback();
-    preservedCulturalContext = null;
-    // Research-mode refresh reads the active editor back into section zero.
-    // Switch mode before activating the document, while the editor still
-    // contains the entire pasted paper, or it would duplicate later sections.
-    setTranslationPurpose("academic",false);
-    importedDocument = {name,sections,index:0,total:original.length};
-    documentImportActive = true;
-    input.blur?.();
-    populateDocumentSections();
-    $("#research-document-workspace").open = true;
-    report("Pasted paper opened. Translation starts only from this button, and completed progress is saved on this device.");
-    $("#whole-document-tools").scrollIntoView({block:"start"});
-    return $("#translate-entire-document").click();
-  });
   const chooseResearchDocument = () => {
     $("#translation-setup").open = true;
     $("#choose-document").closest("details").open = true;
@@ -4723,6 +4817,59 @@ function setTranslationPurpose(purpose, rerender=true) {
   if (rerender && input?.value.trim()) renderTranslation();
 }
 
+// Independent local model suggestions are never claimed as dictionary evidence.
+const hablaAlternativeCache = new Map();
+let activeHablaAlternativeKey = "";
+function hablaAlternativeKey(){
+  const c=lastCompletedTranslation;
+  if(!c || $("#translation-result").hidden || translationPurpose!=="everyday" || c.purpose!=="everyday" || c.historyRestored || c.documentDraft || c.excludeIndependentAlternatives || importedDocument || documentImportActive || c.musicSourceMode==="auto" || musicCapturedText===c.source ||
+    c.source!==$("#translator-input").value.trim() || c.sourceLanguage!==sourceLanguage || c.targetLanguage!==targetLanguage || languageFamily(sourceLanguage)===languageFamily(targetLanguage) ||
+    !c.source || c.source.length>400 || /[\r\n]/.test(c.source))return "";
+  return JSON.stringify([c.source,c.sourceLanguage,c.targetLanguage,c.purpose]);
+}
+function hablaAlternativeState(){
+  const key=hablaAlternativeKey();
+  if(!key)return {key:"",status:"unavailable"};
+  const entry=hablaAlternativeCache.get(key);
+  if(activeHablaAlternativeKey && activeHablaAlternativeKey!==key && !entry?.choices.length)return {key,status:"busy"};
+  return {key,status:entry?.status || (typeof HablaOffline!=="undefined" && HablaOffline.ready && typeof HablaOffline.alternatives==="function" ? "ready" : "unavailable")};
+}
+function notifyHablaAlternatives(){
+  document.dispatchEvent?.(new Event("habla-alternatives-changed"));
+}
+async function generateHablaAlternatives(){
+  const {key,status}=hablaAlternativeState();
+  if(!key)return;
+  const previous=hablaAlternativeCache.get(key);
+  if(status==="pending")return previous.promise;
+  if(status==="done" || (status!=="ready" && status!=="failed"))return;
+  if(typeof HablaOffline==="undefined" || !HablaOffline.ready || typeof HablaOffline.alternatives!=="function")return;
+  const c=lastCompletedTranslation;
+  const entry={status:"pending",choices:[]};
+  activeHablaAlternativeKey=key;
+  hablaAlternativeCache.set(key,entry);
+  if(hablaAlternativeCache.size>32)for(const [old,value] of hablaAlternativeCache){if(old!==key && value.status!=="pending"){hablaAlternativeCache.delete(old);break;}}
+  entry.promise=(async()=>{
+    try{
+      const outputs=await HablaOffline.alternatives(c.source,c.way);
+      if(!Array.isArray(outputs))throw new Error("No candidate list");
+      // Reject candidates that add, drop or change numeric details.
+      const numbers=text=>JSON.stringify(text.match(/[+−-]?\p{Nd}+(?:[.,]\p{Nd}+)*/gu) || []);
+      const sourceNumbers=numbers(c.source);
+      entry.choices=outputs.filter(text=>typeof text==="string" && text.trim())
+        .map(text=>languageFamily(c.targetLanguage)==="en" ? convertEnglishVariety(text,c.targetLanguage,{source:c.source,purpose:c.purpose}) : refineSpanishOrthography(text,c.source))
+        .filter(text=>numbers(text)===sourceNumbers && !unrequestedTextingShorthand(text,c.source,{way:c.way,purpose:c.purpose}));
+      entry.status="done";
+    }catch{entry.status="failed";}
+    finally{
+      activeHablaAlternativeKey="";
+      notifyHablaAlternatives();
+    }
+  })();
+  notifyHablaAlternatives();
+  return entry.promise;
+}
+
 // Existing local wording choices; tone is described only where the phrase supplies it.
 function translationWordingAlternatives() {
   const completed=lastCompletedTranslation;
@@ -4731,13 +4878,28 @@ function translationWordingAlternatives() {
     || completed.sourceLanguage!==sourceLanguage || completed.targetLanguage!==targetLanguage)return [];
   const dictionaryChoices = typeof HablaSpanishContext === "undefined" ? [] :
     HablaSpanishContext.dictionaryMeanings(completed.source,{source:sourceLanguage,target:targetLanguage,purpose:translationPurpose});
-  if (completed.swapPair && !dictionaryChoices.length) return [];
+  // Retain the pair on swap. Look up reviewed options for the new direction.
+  const swappedProverb=completed.swapPair && typeof HablaSpanishContext!=="undefined"
+    ? HablaSpanishContext.reviewedProverb(completed.source,{source:sourceLanguage,target:targetLanguage,purpose:translationPurpose}) : null;
+  const unreviewedSwap=completed.swapPair && !dictionaryChoices.length && !swappedProverb;
   const localRoute=(sourceLanguage==="es-EC" && languageFamily(targetLanguage)==="en") || (targetLanguage==="es-EC" && languageFamily(sourceLanguage)==="en");
   const candidate=matchPhrase(completed.source);
   const phrase=localRoute || candidate?.sharedSpanish ? candidate : null;
   const insult=typeof HablaSpanishContext!=="undefined"
     ? HablaSpanishContext.documentedVulgarInsult(completed.source,{source:sourceLanguage,target:targetLanguage,purpose:translationPurpose}) : null;
-  const reviewedChoices=Array.isArray(completed.reviewedAlternatives) ? completed.reviewedAlternatives : null;
+  // Reverse regional examples are suggestions, never an automatic override
+  // of the user's neutral English→Spanish translation. The target region and
+  // entire source sentence still must match source-linked evidence.
+  const reverseExample=languageFamily(sourceLanguage)==="en" && languageFamily(targetLanguage)==="es" &&
+    typeof HablaSpanishContext!=="undefined"
+      ? HablaSpanishContext.reviewedExample(completed.source,{
+        source:sourceLanguage,target:targetLanguage,purpose:translationPurpose}) : null;
+  const regionalChoices=reverseExample ? [{
+    text:reverseExample.text,label:`Documented ${languageLabel(targetLanguage)} alternative / Alternativa regional`,
+    note:reverseExample.note,url:reverseExample.url
+  }] : [];
+  const reviewedChoices=swappedProverb?.alternatives ||
+    (Array.isArray(completed.reviewedAlternatives) ? completed.reviewedAlternatives : null);
   const choices=reviewedChoices || (dictionaryChoices.length ? dictionaryChoices : null) || (insult ? insult.alternatives : phrase ? phrase.alternatives?.[languageFamily(targetLanguage)] || (languageFamily(targetLanguage)==="es"
     ? [{text:phrase.es,label:"Direct wording / Versión directa",note:"A direct version of the source. / Una versión directa del original."},
        {text:phrase.natural,label:"Conversational wording / Uso conversacional",note:phrase.note}]
@@ -4750,18 +4912,28 @@ function translationWordingAlternatives() {
     label:"Translation memory / Memoria de traducción",
     note:"Exact source match. Review the wording in context. / Coincide con el texto original. Revisa la variante en contexto."
   }));
-  return choices.flatMap(choice=>typeof choice.text==="string" ? choice.text.split(" / ").map(text=>({...choice,text:text.trim()})) : [])
-    .concat(providerChoices)
+  const reviewedAndProvider = unreviewedSwap ? [] : choices
+    .flatMap(choice=>typeof choice.text==="string" ? choice.text.split(" / ").map(text=>({...choice,text:text.trim()})) : [])
+    .concat(regionalChoices,providerChoices)
     .map(choice=>({...choice,text:choice.text.trim()}))
     .filter(choice=>{
       const key=wordingKey(choice.text);
       // Do not resurface provider texting shortcuts as "alternatives" for normal prose.
-      const textingAbbreviation=/^(?:ty|thx|thnx|tnx|tks|tysm)[.!?]*$/i.test(choice.text);
-      const shorthandRequested=/^(?:ty|thx|thnx|tnx|tks|tysm)[.!?]*$/i.test(completed.source.trim());
       return key && !/^MYMEMORY WARNING/i.test(choice.text)
-        && !(languageFamily(targetLanguage)==="en" && textingAbbreviation && !shorthandRequested)
+        && !unrequestedTextingShorthand(choice.text,completed.source,{way:completed.way,purpose:translationPurpose})
         && !seen.has(key) && seen.add(key);
     }).slice(0,dictionaryChoices.length ? undefined : 5);
+  const localSeen=new Set([$("#natural-result").textContent,completed.source,...reviewedAndProvider.map(choice=>choice.text)].map(normalize));
+  const localChoices=(hablaAlternativeCache.get(hablaAlternativeKey())?.choices || []).flatMap(raw=>{
+    const text=raw.trim(),key=normalize(text);
+    if(!key || localSeen.has(key) || /^MYMEMORY WARNING/i.test(text))return [];
+    localSeen.add(key);
+    return [{
+      text,lang:targetLanguage,localCandidate:true,label:"Habla on-device candidate / Propuesta local de Habla",
+      note:"Machine draft. Review the meaning and register before use. Regional usage is unverified. / Borrador automático. Revisa el sentido y registro antes de usarlo. Uso regional sin verificar."
+    }];
+  });
+  return [...reviewedAndProvider,...localChoices];
 }
 
 function swapDirection() {
@@ -4782,7 +4954,11 @@ function swapDirection() {
   showTranslationLanguageWarning(null);
   if(paired && translated.trim()) {
     input.value=translated;
-    setEditableTranslation(translated.trim(),original,{swapPair:true});
+    setEditableTranslation(translated.trim(),original,{
+      swapPair:true,excludeIndependentAlternatives:completed.excludeIndependentAlternatives
+        || completed.documentDraft || completed.historyRestored
+        || musicCapturedText===completed.source || completed.musicSourceMode==="auto"
+    });
     $("#translation-result").hidden=false;
     $("#no-result").hidden=true;
     $("#translation-result .result-label").textContent=languageLabel(targetLanguage)+" · preserved text / texto conservado";
@@ -5076,7 +5252,7 @@ async function handleConversationText(expectedRole, speaker, text, final, {provi
     : null;
   try {
     turn.translation = spokenExclamation ?? (faceToFace ? conversationGreeting(text,way) : null) ?? (phrase
-      ? way === "en-ec" ? phrase.natural : (englishBaseVariant(englishLocale) === "uk" ? phrase.uk : phrase.us) || phrase.en
+      ? way === "en-ec" ? phrase.natural : (englishLocale === "en-GB" ? phrase.uk : phrase.us) || phrase.en
       : faceToFace ? await translateFaceTurn(turn,()=>generation===conversationGeneration&&turns.includes(turn))
       : await requestGeneralTranslation(text, way, {purpose:"everyday",source:sourceLocale,target,isCurrent:()=>generation===conversationGeneration&&turns.includes(turn)}));
     if (generation !== conversationGeneration || !turns.includes(turn)) return;
@@ -5423,6 +5599,32 @@ function clearConversation() {
   $("#conversation-status").textContent = "Conversation cleared. Nothing was stored.";
 }
 
+// Safari/WebKit may reject a normal fetch() after the browser enters
+// airplane mode even when the service worker precached the public dictionary.
+// Read only Habla's bundled, public JSON references from Cache Storage first
+// while offline. Never apply this fallback to user text or translation APIs.
+async function fetchEvidenceFile(path,{signal}={}) {
+  if(!/^data\/[a-z0-9-]+\.json$/.test(path))
+    throw new Error("Only bundled public dictionary files can use the offline cache.");
+  const fromCache=async()=>{
+    if(typeof caches==="undefined" || typeof caches.match!=="function")return null;
+    try { const response=await caches.match(path); return response?.ok ? response : null; }
+    catch { return null; }
+  };
+  if(navigator.onLine===false) {
+    const cached=await fromCache();
+    if(cached)return cached;
+  }
+  try {
+    const response=await fetch(path,{cache:"no-cache",signal});
+    return response?.ok ? response : (await fromCache())||response;
+  } catch(error) {
+    const cached=await fromCache();
+    if(cached)return cached;
+    throw error;
+  }
+}
+
 async function loadEvidence() {
   const status = $("#dictionary-status");
   if (!status) return;
@@ -5437,7 +5639,7 @@ async function loadEvidence() {
       "data/review-queue.json",
       "data/ecuador-bolivia-comparisons-v1.json"
     ];
-    const responses = await Promise.all(paths.map(path => fetch(path, {cache:"no-cache",signal:controller.signal})));
+    const responses = await Promise.all(paths.map(path => fetchEvidenceFile(path,{signal:controller.signal})));
     if (responses.some(response => !response.ok)) throw new Error("source file unavailable");
     const [learner, vocabulary, candidates, sources, queue, comparisons] = await Promise.all(responses.map(response => response.json()));
     evidenceSources = new Map(sources.map(source => [source.id, source]));
@@ -5626,22 +5828,10 @@ function renderRegionalSlang() {
   const region = $("#regional-slang-region").value;
   const englishLead = region === "en-US" ? "us" : region === "en-GB" ? "uk" : null;
   $("#regional-slang-target-label").hidden = !englishLead;
-  document.querySelectorAll("[data-dictionary-direction]").forEach(button => {
-    button.setAttribute("aria-pressed", String(englishLead ? button.dataset.dictionaryDirection === region : button.dataset.dictionaryDirection === "es-EC"));
-  });
   const directionLabel = englishLead ? `${englishLead === "us" ? "U.S." : "U.K."} English → Spanish` : "U.S. & U.K. English";
   $("#regional-slang-search").placeholder = englishLead ? "English meaning or Spanish term…" : "Spanish term, English meaning, or city…";
   const options = {query:$("#regional-slang-search").value, region, tone:$("#regional-slang-tone").value,category:$("#regional-dictionary-category").value,usage:$("#regional-usage-type")?.value || "all",target:englishLead?$("#regional-slang-target").value:"all"};
   const entries = HablaSpanishContext.dictionary(options);
-  const equivalentsByGloss = new Map();
-  if (englishLead && options.query.trim() && entries.length) {
-    for (const entry of HablaSpanishContext.dictionary({...options, query:"", target:"all"})) {
-      if (entry.shared || !entry.regions.length) continue;
-      const key = normalize(entry[englishLead]) + "|" + entry.register;
-      if (!equivalentsByGloss.has(key)) equivalentsByGloss.set(key, []);
-      equivalentsByGloss.get(key).push(entry);
-    }
-  }
   renderRegionalSourceCoverage();
   const recovery = regionalSearchRecovery(options,entries);
   const alternatives = recovery.alternatives || [];
@@ -5671,10 +5861,6 @@ function renderRegionalSlang() {
   if (broaden) { broaden.hidden = recovery.kind !== "region"; broaden.dataset.region = recovery.region || "all"; }
   const suggest = $("#regional-suggest-entry"); if (suggest) suggest.hidden = !options.query.trim();
   const renderCard = (entry, comparison=false) => {
-    const alternatives = englishLead && !entry.shared
-      ? (equivalentsByGloss.get(normalize(entry[englishLead]) + "|" + entry.register) || [])
-          .filter(other => normalize(other.term) !== normalize(entry.term) && other.regions.some(code => !entry.regions.includes(code)))
-      : [];
     const caution = /vulgar|offensive|insult/i.test(entry.register);
     const spanishRegion = comparison ? entry.regions[0] : englishLead ? options.target : region;
     const voice = spanishRegion.startsWith("es-") ? spanishRegion : ({quito:"es-EC", monterrey:"es-MX", "mexico-city":"es-MX", bogota:"es-CO"}[spanishRegion] || entry.regions[0]);
@@ -5682,7 +5868,6 @@ function renderRegionalSlang() {
     return `<article class="expression-card regional-slang-card">
       <header><h3>${escapeHtml(englishLead ? entry[englishLead] : entry.term)}</h3><span class="slang-tone ${caution ? "caution" : ""}">${escapeHtml(entry.register)}</span></header>
       ${englishLead ? `<p class="regional-gloss"><b>${entry.shared ? "Spanish counterpart · country review pending" : "Spanish"}</b> ${escapeHtml(entry.term)}</p>` : ""}
-      ${alternatives.length ? `<div class="expression-comparisons"><strong>Regional equivalents</strong>${alternatives.map(other => `<p><b>${escapeHtml(other.regions.map(speakerCountryLabel).join(" · "))}</b> ${escapeHtml(other.term)} <a href="${escapeHtml(other.url)}" target="_blank" rel="noreferrer">Source</a></p>`).join("")}</div>` : ""}
       ${englishLead !== "us" ? `<p class="regional-gloss"><b>U.S.</b> ${escapeHtml(entry.us)}</p>` : ""}
       ${englishLead !== "uk" ? `<p class="regional-gloss"><b>U.K.</b> ${escapeHtml(entry.uk)}</p>` : ""}
       <div class="regional-usage-meta"><span>${escapeHtml(entry.usage.label)}</span><span>${escapeHtml(entry.category === "clinical" || (entry.category === "literal" && !entry.regionalSenseAttested) || entry.shared || /country-specific naturalness review pending/i.test(entry.scope) ? "Shared Spanish · regional naturalness not established" : "Entry covers: " + entry.usage.countries.join(" · "))}</span></div>
@@ -6729,11 +6914,6 @@ function init() {
       ...options,purpose:'everyday',inputType:'image'})
   }));
   initializeOptionalFeature("image import",() => HablaScreenshot.bind({begin:beginScreenshotImport,commit:previewScreenshotText}));
-  if(typeof HablaObjects!=="undefined")initializeOptionalFeature("object identification",()=>HablaObjects.bind({
-    translate:(text,isCurrent)=>requestGeneralTranslation(text,'en-ec',{
-      source:'en-US',target:'es-EC',onDevice:typeof HablaOffline!=="undefined"&&HablaOffline.shouldUse(),
-      purpose:'everyday',inputType:'image',isCurrent})
-  }));
   if(typeof HablaLiveCamera!=="undefined")initializeOptionalFeature("live camera",()=>HablaLiveCamera.bind({
     begin:()=>{HablaPhotoTranslation.clear();stopSpeechPlayback();return beginScreenshotImport();},
     commit:previewScreenshotText,
@@ -7054,16 +7234,6 @@ function init() {
   });
   $("#conversation-text-form").addEventListener("submit",event=>{event.preventDefault();submitConversationText();});
   $("#conversation-turns").addEventListener("click",event=>{const button=event.target.closest?.('[data-conversation-hear]');if(button)hearConversationTurn(Number(button.dataset.conversationHear));});
-  document.querySelectorAll("[data-dictionary-direction]").forEach(button => {
-    button.addEventListener("click", () => {
-      const region = $("#regional-slang-region");
-      const direction = button.dataset.dictionaryDirection;
-      if (button.getAttribute("aria-pressed") === "true") return;
-      region.value = direction;
-      if (direction !== "es-EC") $("#regional-slang-target").value = "es-EC";
-      region.dispatchEvent(new Event("change"));
-    });
-  });
   $("#regional-slang-search").addEventListener("input", renderRegionalSlang);
   $("#regional-slang-region").addEventListener("change", () => {
     const context = $("#shared-app-context");
@@ -7143,7 +7313,7 @@ function init() {
       HablaTutorial.bind({navigate:openView,launchQuery}));
   }
   const updateRegistration = "serviceWorker" in navigator
-    ? navigator.serviceWorker.register("sw.js?v=272", {updateViaCache:"none"}).catch(() => null)
+    ? navigator.serviceWorker.register("sw.js?v=279", {updateViaCache:"none"}).catch(() => null)
     : Promise.resolve(null);
   if(typeof HablaUpdates!=="undefined") HablaUpdates.start({version:APP_VERSION,registration:updateRegistration,isProtected:()=>Boolean(
     recognition || activeRecognitionButton || dictionaryPracticeSession || lessonStep > 1 || musicListening || musicCapturedText || musicPassages.length

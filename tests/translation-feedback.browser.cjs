@@ -4,7 +4,7 @@ const pw=require(process.env.HABLA_PLAYWRIGHT_MODULE||'playwright');
 (async()=>{const engine=process.env.HABLA_BROWSER_ENGINE||'chromium',browser=await pw[engine].launch(engine==='chromium'?{args:['--no-sandbox']}:{});
 try{for(const file of ['index.html','translator.html'])for(const width of [320,390]){
  const context=await browser.newContext({viewport:{width,height:667},isMobile:true,hasTouch:true,serviceWorkers:'block'}),page=await context.newPage();
- await page.addInitScript(()=>{localStorage.setItem('habla-tutorial-seen-v2','1');window.SpeechRecognition=class{start(){window.feedbackRecognition=this;}stop(){}abort(){}};});
+ await page.addInitScript(()=>{window===window.top && localStorage.setItem('habla-tutorial-seen-v2','1');window.SpeechRecognition=class{start(){window.feedbackRecognition=this;}stop(){}abort(){}};});
  await page.route('**/*',r=>{const u=new URL(r.request().url()),p=path.join(__dirname,'..',u.pathname.replace('/habla-ecuador/',''));return u.origin==='https://mathewdmoore.github.io'&&fs.existsSync(p)&&fs.statSync(p).isFile()?r.fulfill({path:p}):r.abort();});
  await page.goto('https://mathewdmoore.github.io/habla-ecuador/'+file+'?ui=es');
  if(file==='index.html')await page.locator('.bottom-nav [data-open="translator-view"]').tap();
@@ -18,6 +18,35 @@ try{for(const file of ['index.html','translator.html'])for(const width of [320,3
  });
  assert.equal(gratitude.result,'Thank you.','full-word translation on mobile '+file);
  assert.deepEqual(gratitude.alternatives,['Thanks!','I appreciate it.','Much appreciated.']);
+ // A second source-linked regional example must render through the generic
+ // evidence pipeline with a real British alternative, not a manual patch.
+ const evidence=await page.evaluate(async()=>{
+  sourceLanguage='es-MX';targetLanguage='en-US';syncLanguagePair();
+  document.querySelector('#translator-input').value='El resultado quedó chingón.';
+  await renderTranslation();
+  return {primary:document.querySelector('#natural-result').textContent,
+    source:document.querySelector('#translator-input').value,
+    evidence:document.querySelector('#usage-note').textContent,
+    alternatives:translationWordingAlternatives().map(x=>x.text)};
+ });
+ assert.equal(evidence.primary,'The result turned out awesome.');
+ assert.equal(evidence.source,'El resultado quedó chingón.');
+ assert.match(evidence.evidence,/dictionary-attested/);
+ assert.deepEqual(evidence.alternatives,['The result turned out brilliant.']);
+ // The cards render when the closed Alternatives drawer is opened.
+ await page.locator('#inline-translation-alternatives > summary').click();
+ await page.waitForTimeout(100);
+ const drawerDebug=await page.evaluate(()=>({
+  open:document.querySelector('#inline-translation-alternatives')?.open,
+  hidden:document.querySelector('#inline-translation-alternatives')?.hidden,
+  content:document.querySelector('#inline-alternatives-list')?.textContent,
+  cards:document.querySelectorAll('#inline-alternatives-list .full-reader-alternative-card').length,
+  source:document.querySelector('#translator-input')?.value,
+  value:document.querySelector('#natural-result')?.textContent
+ }));
+ assert.match(drawerDebug.content||'',/The result turned out brilliant/,JSON.stringify(drawerDebug));
+ assert.doesNotMatch(drawerDebug.content||'',/No additional wording available/);
+ await page.locator('#inline-translation-alternatives > summary').click();
  // User's phonetic transcription: offer probable slang without calling the spelling wrong.
  const vulgar=await page.evaluate(async()=>{
   sourceLanguage='es-EC';targetLanguage='en-US';syncLanguagePair();
@@ -51,6 +80,65 @@ try{for(const file of ['index.html','translator.html'])for(const width of [320,3
  assert.deepEqual(attested.alternatives,['Fucking idiot.','Cocksucker.','Dickhead.']);
  await page.waitForFunction(()=>document.querySelectorAll('#inline-alternatives-list .full-reader-alternative-card').length===3);
  assert.doesNotMatch(await page.locator('#inline-alternatives-list').textContent(),/No additional wording available/);
+ // Screenshot: Bolivian Spanish -> U.S./U.K. English must use the
+ // reviewed positive EVENT sense of bacán, and render alternatives in cards.
+ for(const [english,expected] of [['en-US','The concert was awesome.'],['en-GB','The concert was brilliant.']]){
+  const concert=await page.evaluate(async english=>{
+   sourceLanguage='es-BO';targetLanguage=english;syncLanguagePair();
+   document.querySelector('#translator-input').value='El concierto estuvo bacán';
+   await renderTranslation();
+   return {source:document.querySelector('#translator-input').value,
+    result:document.querySelector('#natural-result').textContent,
+    note:document.querySelector('#usage-note').textContent,
+    choices:translationWordingAlternatives().map(x=>x.text)};
+  },english);
+  assert.equal(concert.source,'El concierto estuvo bacán');
+  assert.equal(concert.result,expected);
+  assert.deepEqual(concert.choices,['The concert was great.','The concert was fantastic.','The concert was amazing.']);
+  assert.match(concert.note,/different wealthy-person noun in Bolivia/);
+  await page.waitForFunction(()=>document.querySelectorAll('#inline-alternatives-list .full-reader-alternative-card').length===3);
+  assert.match(await page.locator('#inline-alternatives-list').textContent(),/The concert was fantastic/);
+  assert.doesNotMatch(await page.locator('#inline-alternatives-list').textContent(),/No additional wording available/);
+ }
+ // Verify the exact mobile failure reported by the user.
+ const variant=await page.evaluate(async()=>{
+  sourceLanguage="es-EC";targetLanguage="en-US";syncLanguagePair();
+  document.querySelector("#translator-input").value="El concierto estuvo bacana";
+  await renderTranslation();
+  return {source:document.querySelector("#translator-input").value,
+    output:document.querySelector("#natural-result").textContent,
+    visible:!document.querySelector("#translation-result").hidden,
+    note:document.querySelector("#usage-note").textContent,
+    choices:translationWordingAlternatives().map(x=>x.text)};
+ });
+ assert.equal(variant.source,"El concierto estuvo bacana");
+ assert.equal(variant.output,"The concert was awesome.");
+ assert.equal(variant.visible,true);
+ assert.match(variant.note,/gender-agreement mismatch/);
+ assert.equal(variant.choices.length,3);
+ // Screenshot comparison: preserve the user's phonetic spelling and show the
+ // requested contextual interpretation, with real visible choices on mobile.
+ for(const input of [
+  'Los pintores riatudos ,vergudos ,pijudos for ever',
+  'Los pintores pitudos ,vergudos ,pijudos for ever'
+ ]){
+  const painted=await page.evaluate(async input=>{
+   sourceLanguage='es-MX';targetLanguage='en-US';syncLanguagePair();
+   document.querySelector('#translator-input').value=input;
+   await renderTranslation();
+   return {source:document.querySelector('#translator-input').value,
+    result:document.querySelector('#natural-result').textContent,
+    note:document.querySelector('#usage-note').textContent,
+    choices:translationWordingAlternatives().map(x=>x.text)};
+  },input);
+  assert.equal(painted.source,input,'the heard words are never silently corrected');
+  assert.equal(painted.result,'Badass, hardcore, cool-as-hell painters, forever.');
+  assert.match(painted.note,/not independently verified spelling or region/);
+  assert.equal(painted.choices.length,3);
+  await page.waitForFunction(()=>document.querySelectorAll('#inline-alternatives-list .full-reader-alternative-card').length===3);
+  assert.match(await page.locator('#inline-alternatives-list').textContent(),/Hardcore painters for life!/);
+  assert.doesNotMatch(await page.locator('#inline-alternatives-list').textContent(),/No additional wording available/);
+ }
  // Reload the same mobile page between independent feature scenarios.
  // A click/scroll during Alternatives must not contaminate the practice hold test.
  await page.reload();

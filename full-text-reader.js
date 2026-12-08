@@ -1,9 +1,9 @@
 /* Full-document reader: source + output with their original line breaks.
-   No external calls. Works with browser and native WKWebView shared editors. */
+   Alternatives may request local inference; no external calls. */
 (function(root){
 "use strict";
 let dialog=null,source=null,target=null,sourceButton=null,targetButton=null,opener=null,bound=false;
-let writingTarget=false,watching=null,copyField=null,copyGeneration=0,inlineSignature="";
+let writingTarget=false,watching=null,copyField=null,copyGeneration=0,inlineSignature="",fullAlternativeSignature="";
 function clearCopy(){copyGeneration++;if(copyField){copyField.value="";copyField.hidden=true;}}
 const $=s=>document.querySelector(s);
 function element(tag,id,className="",text=""){
@@ -46,7 +46,12 @@ function syncTarget(){
  const changed=result.textContent!==value;
  if(changed){clearCopy();result.textContent=value;}
  const alternatives=$("#full-reader-alternatives");
- if(alternatives){alternatives.hidden=!editable;if(alternatives.open && changed)refreshAlternatives();}
+ if(alternatives){
+  alternatives.hidden=!editable;
+  const signature=JSON.stringify([editable,value,source.value,$("#source-language-select")?.value,$("#target-language-select")?.value]);
+  if(alternatives.open && signature!==fullAlternativeSignature)refreshAlternatives();
+  fullAlternativeSignature=signature;
+ }
  result.contentEditable=editable?"true":"false";
  const label=$("#translation-result .result-label")?.textContent.trim();
  $("#full-reader-target-title").textContent=label||titleFor("#target-language-select","Translation / Traducción");
@@ -113,11 +118,12 @@ function copy(value,button){
 
 function refreshAlternatives(box=$("#full-reader-alternatives-list")){
  if(!box)return;
+ window.cancelDictionaryPractice?.(box);
  box.replaceChildren();
  try {
  const choices=typeof window.translationWordingAlternatives==="function" ? window.translationWordingAlternatives() : [];
  const compare=$("#compare-english");
- if(compare && !compare.disabled && !choices.some(choice=>choice.url)){
+ if(compare && !compare.disabled && !choices.some(choice=>choice.url || choice.references?.length)){
   const comparison=$("#english-comparison"),wasHidden=comparison?.hidden;
   compare.click();
   if(box.id==="inline-alternatives-list" && wasHidden && comparison)comparison.hidden=true;
@@ -126,26 +132,57 @@ function refreshAlternatives(box=$("#full-reader-alternatives-list")){
    if(text && text!==$("#natural-result").textContent && !choices.some(c=>c.text===text))choices.push({text,label:variant==="us"?"U.S. English / Inglés estadounidense":"U.K. English / Inglés británico",note});
   }
  }
+ let showingLocal=false;
  for(const choice of choices){
+  if(choice.localCandidate && !showingLocal){
+   box.append(element("h4",null,"","On-device suggestions / Propuestas en el dispositivo"));
+   showingLocal=true;
+  }
   const card=element("details",null,"full-reader-alternative-card");card.open=true;
   const summary=element("summary",null,"",choice.text);
   const label=element("strong",null,"",choice.label);
   const note=element("p",null,"",choice.note||"Review this alternative in context. / Revisa esta alternativa en contexto.");
-  if(choice.url && /^https:\/\//.test(choice.url)){
-   const reference=element("a",null,"","Source / Fuente");
-   reference.href=choice.url;reference.target="_blank";reference.rel="noopener noreferrer";
+  const references=choice.references || (choice.url ? [{name:"Source / Fuente",url:choice.url}] : []);
+  for(const {name,url} of references){
+   if(!/^https:\/\//.test(url))continue;
+   const reference=element("a",null,"",name);
+   reference.href=url;reference.target="_blank";reference.rel="noopener noreferrer";
    note.append(" ",reference);
   }
+  const lang=choice.lang || $("#target-language-select")?.value;
+  if(lang)summary.lang=lang;
   const actions=element("div",null,"full-reader-section-actions");
   const hear=makeButton("🔊 Hear / Escuchar");
-  hear.addEventListener("click",()=>{if(typeof window.say==="function")window.say(choice.text,$("#target-language-select")?.value);});
+  hear.addEventListener("click",()=>window.say?.(choice.text,lang));
   const copyButton=makeButton("Copy / Copiar");copyButton.addEventListener("click",()=>copy(choice.text,copyButton));
-  const use=makeButton("Use this / Usar esta");
-  use.addEventListener("click",()=>{
-   const live=$("#natural-result");if(live?.getAttribute("contenteditable")!=="true")return;
-   live.textContent=choice.text;live.dispatchEvent(new Event("input",{bubbles:true}));syncTarget();
-  });
-  actions.append(hear,copyButton,use);card.append(summary,label,note,actions);box.append(card);
+  actions.append(hear,copyButton);
+  if(!choice.comparisonOnly){
+   const use=makeButton("Use this / Usar esta");
+   use.addEventListener("click",()=>{
+    const live=$("#natural-result");if(live?.getAttribute("contenteditable")!=="true")return;
+    live.textContent=choice.text;live.dispatchEvent(new Event("input",{bubbles:true}));syncTarget();
+   });
+   actions.append(use);
+  }
+  card.append(summary,label,note);
+  if(choice.equivalent)card.append(element("p",null,"","U.S. and U.K. English: "+choice.equivalent));
+  card.append(actions);
+  if(choice.practice && typeof window.bindDictionaryPractice==="function"){
+   const practice=makeButton("Speaking practice / Práctica oral");
+   practice.addEventListener("click",()=>{
+    let host=card.querySelector(".translation-speaking-card");
+    if(!host){
+     host=element("div",null,"expression-card translation-speaking-card");
+     host.dataset.practiceText=choice.text;host.dataset.practiceLang=lang;
+     card.append(host);window.bindDictionaryPractice(card);
+    }
+    const panel=host.querySelector(".dictionary-practice");
+    if(panel)panel.open=true;
+   });
+   card.addEventListener("toggle",()=>{if(!card.open)window.cancelDictionaryPractice?.(card);});
+   actions.append(practice);
+  }
+  box.append(card);
  }
  if(choices.length){
   const toggle=makeButton("Collapse all / Contraer todas",box.id+"-toggle");
@@ -153,10 +190,31 @@ function refreshAlternatives(box=$("#full-reader-alternatives-list")){
    const cards=[...box.querySelectorAll(".full-reader-alternative-card")],expand=cards.some(card=>!card.open);
    cards.forEach(card=>card.open=expand);toggle.textContent=expand?"Collapse all / Contraer todas":"Expand all / Ampliar todas";
   });box.prepend(toggle);
- } else box.append(element("p",null,"","No additional wording available for this draft. / No hay variantes adicionales para este texto."));
+ }
+ const state=typeof window.hablaAlternativeState==="function" ? window.hablaAlternativeState() : {status:"unavailable"};
+ const startLocal=()=>{
+  if(alternativesOpen(box) && window.hablaAlternativeState?.().key===state.key)
+   window.generateHablaAlternatives?.();
+ };
+ if(state.status==="ready" || state.status==="failed"){
+  const button=makeButton(state.status==="failed"?"Retry Habla alternatives / Reintentar alternativas de Habla":"Generate Habla alternatives / Generar alternativas de Habla");
+  button.addEventListener("click",startLocal);box.append(button);
+  if(!choices.length && state.status==="ready")queueMicrotask(startLocal);
+ } else if(state.status==="pending" || state.status==="busy"){
+  const status=element("p",null,"",state.status==="pending"
+   ?"Generating on-device alternatives… / Generando alternativas en el dispositivo…"
+   :"Waiting for the previous on-device request… / Esperando la solicitud anterior…");
+  status.setAttribute("role","status");box.append(status);
+ } else if(!choices.length || (state.status==="done" && !showingLocal))box.append(element("p",null,"",state.status==="done"
+   ?"No distinct candidate was returned. / No se obtuvo otra variante distinta."
+   :"No reviewed alternative is available. A validated offline pack is required for Habla-generated suggestions on supported short text. / No hay alternativa revisada; se requiere el paquete sin conexión validado para generar propuestas en textos breves."));
  } catch(error){box.replaceChildren(element("p",null,"","Alternatives could not load. Close and reopen to retry. / No se pudieron cargar las alternativas. Cierra y abre para reintentar."));console.warn("Alternative wording unavailable",error);}
 }
 
+function alternativesOpen(box){
+ const panel=box?.closest("details"),modal=box?.closest("dialog");
+ return box?.isConnected && panel?.open && !panel.hidden && (!modal || modal.open);
+}
 
 let mainInputSizeKey="";
 function resizeMainInput(){
@@ -185,7 +243,7 @@ function makeInlineAlternatives(){
  summary.setAttribute("aria-label","Show alternative translations / Mostrar traducciones alternativas");
  const list=element("div","inline-alternatives-list");
  panel.append(summary,list);
- panel.addEventListener("toggle",()=>{if(panel.open)refreshAlternatives(list);});
+ panel.addEventListener("toggle",()=>{if(panel.open)refreshAlternatives(list);else window.cancelDictionaryPractice?.(panel);});
  $("#translation-result .result-actions").after(panel);
  const speed=$("#translation-result .result-speed-control");
  const notes=$("#translation-result .result-notes");
@@ -281,14 +339,17 @@ function make(){
  const summary=element("summary",null,"","Alternatives / Alternativas");
  const list=element("div","full-reader-alternatives-list");
  alternatives.append(summary,list);
- alternatives.addEventListener("toggle",()=>{if(alternatives.open)refreshAlternatives();});
+ alternatives.addEventListener("toggle",()=>{if(alternatives.open)refreshAlternatives();else window.cancelDictionaryPractice?.(alternatives);});
  translated.append(translationTitle,translationNote,target,translatedActions,alternatives);
  copyField=element("textarea","full-reader-copy-field");
  copyField.readOnly=true;copyField.hidden=true;copyField.rows=8;
  copyField.setAttribute("aria-label","Select and copy this text / Selecciona y copia este texto");
  copyField.style.cssText="width:100%;font-size:16px;white-space:pre-wrap;";
  dialog.append(heading,jumps,original,translated,copyField);
- dialog.addEventListener("close",()=>{clearCopy();if(opener?.isConnected)opener.focus({preventScroll:true});});
+ dialog.addEventListener("close",()=>{
+  clearCopy();window.cancelDictionaryPractice?.(dialog);
+  if(opener?.isConnected)opener.focus({preventScroll:true});
+ });
  dialog.addEventListener("click",event=>{
   // Clicking the modal backdrop closes it; tapping a text section never does.
   if(event.target===dialog)close();
@@ -306,6 +367,13 @@ function bind(){
  make();
  makeInlineAlternatives();
  editor.addEventListener("input",resizeMainInput);
+ editor.addEventListener("input",syncTarget);
+ document.addEventListener("habla-alternatives-changed",()=>{
+  for(const id of ["#inline-alternatives-list","#full-reader-alternatives-list"]){
+   const box=$(id);
+   if(alternativesOpen(box))refreshAlternatives(box);
+  }
+ });
  root.addEventListener?.("resize",resizeMainInput);
  resizeMainInput();
  syncInlineAlternatives();

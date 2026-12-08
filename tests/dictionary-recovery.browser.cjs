@@ -6,7 +6,7 @@ const root=path.resolve(__dirname,'..'),origin='https://mathewdmoore.github.io';
   const context=await browser.newContext({viewport:{width,height:844},isMobile:true,hasTouch:true});const page=await context.newPage(),errors=[];page.on('pageerror',e=>errors.push(e.message));
   await page.route('**/*',r=>{const u=new URL(r.request().url()),file=path.join(root,u.pathname.replace('/habla-ecuador/',''));return u.origin===origin&&fs.existsSync(file)&&!file.endsWith('.mp3')?r.fulfill({path:file}):r.abort();});
   if(process.env.HABLA_NATIVE_SCRIPT)await page.addInitScript({path:process.env.HABLA_NATIVE_SCRIPT});
-  await page.addInitScript(()=>localStorage.setItem('habla-tutorial-seen-v2','1'));
+  await page.addInitScript(()=>window===window.top && localStorage.setItem('habla-tutorial-seen-v2','1'));
   await page.goto(origin+'/habla-ecuador/index.html');await page.locator('.bottom-nav [data-open="dictionary-view"]').click();
   const search=page.locator('#regional-slang-search'),count=page.locator('#regional-slang-count'),cards=page.locator('#regional-slang-results > .regional-slang-card');
   await page.locator('#regional-slang-region').selectOption('en-US');await page.locator('#regional-slang-target').selectOption('es-EC');await page.locator('#regional-dictionary-category').selectOption('slang');await page.locator('#regional-usage-type').selectOption('culture');await page.locator('#regional-slang-tone').selectOption('caution');await search.fill('cock sucker');

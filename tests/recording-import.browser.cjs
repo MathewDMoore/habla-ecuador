@@ -8,7 +8,7 @@ const pw=require(process.env.HABLA_PLAYWRIGHT_MODULE||'playwright');
   for(const entry of ['index.html','translator.html']){
    const page=await browser.newPage({viewport:{width:390,height:844},serviceWorkers:'block'});
    await page.addInitScript(()=>{
-    localStorage.setItem('habla-tutorial-seen-v2','1');
+    window===window.top && localStorage.setItem('habla-tutorial-seen-v2','1');
     window.__frames=[];
     window.Tesseract={createWorker:async()=>({recognize:async canvas=>{
      window.__frames.push({width:canvas.width,height:canvas.height,data:canvas.toDataURL()});
@@ -20,9 +20,11 @@ const pw=require(process.env.HABLA_PLAYWRIGHT_MODULE||'playwright');
     return u.origin==='https://mathewdmoore.github.io'&&fs.existsSync(local)&&fs.statSync(local).isFile()?route.fulfill({path:local}):route.abort();
    });
    await page.goto('https://mathewdmoore.github.io/habla-ecuador/'+entry);
+   if(entry==='translator.html')await page.waitForURL('**/index.html?**');
+   const fullApp=await page.locator('#music-view').count()>0;
    console.log('Loaded',entry);
    page.on('pageerror',error=>console.error('Page:',error.message));
-   if(entry==='index.html')await page.locator('.bottom-nav [data-open="translator-view"]').click();
+   if(fullApp)await page.locator('.bottom-nav [data-open="translator-view"]').click();
    await page.locator('#translator-input').fill('Keep my original.');
    assert.equal(await page.locator('#translation-setup').evaluate(n=>n.open),false);
    await page.locator('#music-session-settings').evaluate(panel=>panel.open=true);
@@ -56,14 +58,14 @@ const pw=require(process.env.HABLA_PLAYWRIGHT_MODULE||'playwright');
    await page.locator('#clear-recording').click();
    // Begin the native speech scenario with no imported OCR document open.
    await page.reload();
-   if(entry==='index.html')await page.locator('.bottom-nav [data-open="translator-view"]').click();
+   if(fullApp)await page.locator('.bottom-nav [data-open="translator-view"]').click();
    // Use the real bridge contract to replay the reported startup failure.
    await page.evaluate(()=>{
     window.__speechMessages=[];
     window.webkit={messageHandlers:{hablaSpeech:{postMessage:message=>window.__speechMessages.push(message)}}};
    });
    await page.addScriptTag({content:fs.readFileSync(path.join(__dirname,'../ios/HablaEcuador/NativeSpeech.js'),'utf8')});
-   if(entry==='index.html'){
+   if(fullApp){
     await page.locator('.bottom-nav [data-open="dictionary-view"]').click();
     await page.evaluate(()=>{
      const view=document.querySelector('.view.active');
@@ -76,9 +78,16 @@ const pw=require(process.env.HABLA_PLAYWRIGHT_MODULE||'playwright');
     assert.equal(await page.locator('.view.active').getAttribute('id'),'music-view');
     assert.equal(await page.locator('.bottom-nav [aria-current="page"]').getAttribute('data-open'),'music-view');
     assert.equal(await page.locator('#native-music-workspace #native-translation-workspace').isVisible(),true);
-    await page.locator('#native-music-options > summary').click();
    }
-   await page.locator('#native-speech-details').evaluate(panel=>panel.open=true);
+   // Native and standalone layouts have different settings disclosures.
+   // Follow the actual visible path, opening only panels that are closed.
+   const speechDetails=page.locator('#native-speech-details');
+   const parents=speechDetails.locator('xpath=ancestor::details');
+   for(let i=0;i<await parents.count();i++){
+    const parent=parents.nth(i);
+    if(!await parent.evaluate(panel=>panel.open))await parent.locator(':scope > summary').click();
+   }
+   if(!await speechDetails.evaluate(panel=>panel.open))await speechDetails.locator(':scope > summary').click();
    await page.locator('#native-speech-details select').selectOption('legacy-on-device');
    await page.locator('#music-listen').click();
    assert.match(await page.locator('#music-listen').textContent(),/Starting/);

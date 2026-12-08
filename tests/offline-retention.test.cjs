@@ -3,8 +3,10 @@ function harness(supported=true, initialSaved=new Map()){
  const nodes=new Map(),saved=initialSaved,messages=[];let broken=false;
  const node=k=>{if(!nodes.has(k))nodes.set(k,{textContent:'',checked:false,disabled:false,events:{},addEventListener(t,f){this.events[t]=f;}});return nodes.get(k);};
  class Channel{constructor(){this.port1={close(){}};this.port2={reply:data=>queueMicrotask(()=>this.port1.onmessage({data})),close(){}};}}
- const controller={postMessage(message,ports){assert.equal(message.type,'OFFLINE_SHELL_STATUS');ports[0].reply({ready:true});}};
- const cachedWorker='offline-worker.js?v=267';
+ const currentCache=fs.readFileSync('sw.js','utf8').match(/const CACHE = "([^"]+)"/)[1];
+ const controller={postMessage(message,ports){assert.equal(message.type,'OFFLINE_SHELL_STATUS');ports[0].reply({ready:true,cache:currentCache});}};
+ const cachedWorker=fs.readFileSync('sw.js','utf8').match(/offline-worker\.js\?v=\d+/)?.[0];
+ assert.ok(cachedWorker,'offline worker must be retained under a versioned cache key');
  class Worker{constructor(url){assert.equal(url,cachedWorker);}postMessage(message){messages.push(message);queueMicrotask(()=>this.onmessage({data:broken?{id:message.id,error:'Cached model failed validation'}:{id:message.id,result:message.type==='validate'?{directions:2}:'Una traducción nueva.'}}));}terminate(){}}
  const navigator={onLine:true,...(supported?{serviceWorker:{ready:Promise.resolve(),controller},storage:{persist:async()=>{messages.push({type:'persist'});return false;}}}:{})};
  const context=vm.createContext({console,setTimeout,clearTimeout,WebAssembly,Worker,MessageChannel:Channel,navigator,caches:{open:async()=>({match:async()=>({ok:true})})},document:{querySelector:node},localStorage:{getItem:k=>saved.get(k),setItem:(k,v)=>saved.set(k,v)},fetch:()=>{throw Error('No network permitted in readiness test');}});
@@ -32,10 +34,17 @@ async function main(){
  // Failed inference retains existing files and stays local.
  const failed=harness(true,h.saved);failed.breakValidation();
  await failed.run('HablaOffline.bind()');
- assert.match(failed.node('#offline-status').textContent,/Downloaded pack retained/);
+ assert.match(failed.node('#offline-status').textContent,/Downloaded files are present.*validation failed/);
+ assert.equal(failed.node('#offline-download').textContent,'Repair offline pack');
  assert.equal(failed.messages.filter(m=>m.type==='install').length,0);
  await assert.rejects(failed.run('HablaOffline.translate("Private words","ec-en")'),e=>e.code==='offline_engine');
  assert.equal(failed.run('HablaOffline.shouldUse()'),true);
+ const unreadable=harness(true,h.saved);
+ unreadable.run('caches.open=async()=>{throw new Error("Unavailable storage");}');
+ await unreadable.run('HablaOffline.bind()');
+ assert.match(unreadable.node('#offline-status').textContent,/could not read offline storage/);
+ assert.equal(unreadable.run('HablaOffline.shouldUse()'),true);
+ assert.equal(unreadable.messages.length,0);
  console.log('PASS: retained pack auto-validation, persistence request, cold-launch translation wait, no redownload, explicit engine failure and local-mode retention.');
 }
 main().catch(error=>{console.error(error);process.exitCode=1;});

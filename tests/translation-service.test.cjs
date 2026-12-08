@@ -12,6 +12,66 @@ const run=code=>vm.runInContext(code,context);
 const ok=text=>({ok:true,status:200,json:async()=>({responseStatus:200,responseData:{translatedText:text}})});
 const fresh=()=>{requests=[];run('translationChunkCache.clear()');};
 async function main(){
+ const steady='Little by little, you go far.';
+ const spanishProverb='Poco a poco, se llega lejos.';
+ for(const [source,target,firstAlternative] of [
+  ['en-US','es-EC','Paso a paso se llega lejos.'],
+  ['en-GB','es-BO','Poco a poco se anda lejos.']
+ ]){
+  run(`sourceLanguage=${JSON.stringify(source)};targetLanguage=${JSON.stringify(target)};direction="en-ec";`);
+  element('#translator-input').value=steady;
+  await run('renderTranslation()');
+  assert.equal(element('#natural-result').textContent,spanishProverb);
+  assert.equal(element('#translator-input').value,steady);
+  assert.match(element('#translation-result .result-label').textContent,/reviewed proverb/);
+  const choices=run('translationWordingAlternatives()');
+  assert.equal(choices[0].text,firstAlternative);
+  assert.equal(choices.length,3);
+  assert.ok(choices.every(choice=>choice.equivalent && choice.references.length));
+  assert.match(choices.find(choice=>choice.text.startsWith('Con paciencia')).label,/Editorial paraphrase/);
+ }
+ for(const target of ['en-US','en-GB']){
+  run(`sourceLanguage="es-BO";targetLanguage=${JSON.stringify(target)};direction="ec-en";`);
+  element('#translator-input').value='POCO A POCO SE LLEGA LEJOS!';
+  await run('renderTranslation()');
+  assert.equal(element('#natural-result').textContent,'Slow and steady wins the race.');
+  assert.ok(run('translationWordingAlternatives().some(choice=>choice.comparisonOnly && choice.lang==="es-BO")'));
+ }
+ assert.equal(await run('requestGeneralTranslation("Little by little, you go far.","en-ec",{source:"en-US",target:"es-BO",onDevice:true})'),spanishProverb);
+ assert.equal(requests.length,0,'reviewed proverbs work with neither engine');
+ for(const text of ['"Poco a poco se llega lejos."','¿Poco a poco se llega lejos?','Poco a poco se llega lejos en carretera.']){
+  assert.equal(run(`HablaSpanishContext.reviewedProverb(${JSON.stringify(text)},{source:"es-EC",target:"en-US"})`),null);
+ }
+ assert.equal(run('HablaSpanishContext.reviewedProverb("Poco a poco se llega lejos",{source:"es-EC",target:"en-US",purpose:"academic"})'),null);
+ assert.equal(run('HablaSpanishContext.reviewedProverb("Poco a poco se llega lejos",{source:"es-MX",target:"en-US"})'),null);
+
+ const patienceEN='With patience, you get far.';
+ const patienceES='Con paciencia, llegas lejos.';
+ for(const spanish of ['es-BO','es-EC'])for(const english of ['en-US','en-GB']){
+  for(const [source,target,way,input,expected] of [
+   [english,spanish,'en-ec',patienceEN,patienceES],
+   [spanish,english,'ec-en',patienceES,patienceEN]
+  ]){
+   run(`sourceLanguage=${JSON.stringify(source)};targetLanguage=${JSON.stringify(target)};direction=${JSON.stringify(way)};`);
+   element('#translator-input').value=input;
+   await run('renderTranslation()');
+   assert.equal(element('#natural-result').textContent,expected,'the working primary translation is preserved');
+   const choices=run('translationWordingAlternatives()');
+   assert.equal(choices.length,5);
+   assert.match(choices[0].label,/General wording · editorial/);
+   assert.equal(choices[0].references,undefined,'editorial wording has no borrowed provenance');
+   const santaCruz=choices.find(choice=>choice.text==='Poco a poco se anda lejos.');
+   assert.match(santaCruz.label,/documented in Santa Cruz, Bolivia/);
+   assert.equal(santaCruz.lang,'es-BO');
+   assert.equal(santaCruz.comparisonOnly,way==='ec-en');
+   assert.equal(await run(`requestGeneralTranslation(${JSON.stringify(input)},direction,{source:sourceLanguage,target:targetLanguage,onDevice:true})`),expected);
+  }
+ }
+ assert.equal(requests.length,0,'the patience pair and its alternatives never need a provider');
+ assert.equal(run('HablaSpanishContext.reviewedProverb("With patience, you get far.",{source:"en-US",target:"es-MX"})'),null);
+ assert.equal(run('HablaSpanishContext.reviewedProverb("Con paciencia, llegás lejos.",{source:"es-AR",target:"en-GB"})'),null);
+ assert.equal(run('HablaSpanishContext.reviewedProverb("Con paciencia, llegas lejos en bicicleta.",{source:"es-BO",target:"en-US"})'),null);
+
  run('sourceLanguage="en-US";targetLanguage="es-EC";direction="en-ec";translationPurpose="everyday"');
  for (const input of ['Brr!', 'Brrr']) {
   element('#translator-input').value=input;
@@ -52,6 +112,143 @@ async function main(){
   assert.deepEqual(Array.from(run('translationWordingAlternatives().map(choice=>choice.text)')),alternatives);
  }
  assert.equal(requests.length,0,'dictionary meanings work without a translation provider');
+
+ // Source-linked regional evidence is already in the dictionary. The
+ // translation route must use it without a second API or a one-off phrase rule.
+ for(const locale of ['es-EC','es-CO']){
+  run('sourceLanguage='+JSON.stringify(locale)+';targetLanguage="en-US";direction="ec-en";translationPurpose="everyday"');
+  element('#translator-input').value='Ese guambra llegó temprano.';
+  await run('renderTranslation()');
+  assert.equal(element('#natural-result').textContent,'That kid arrived early.');
+  assert.match(element('#translation-result .result-label').textContent,/source-linked regional example/);
+  assert.match(element('#usage-note').textContent,/dictionary-attested/);
+  assert.equal(run('lastCompletedTranslation.reviewedExampleId'),'v116-guambra');
+ }
+ run('sourceLanguage="es-BO";targetLanguage="en-US";direction="ec-en"');
+ element('#translator-input').value='Me puse el llucho para salir.';
+ await run('renderTranslation()');
+ assert.equal(element('#natural-result').textContent,'I put on the wool hat with earflaps before going out.');
+ assert.match(element('#usage-note').textContent,/Bolivia: an Andean wool hat/);
+ run('sourceLanguage="es-MX";targetLanguage="en-US";direction="ec-en"');
+ element('#translator-input').value='El resultado quedó chingón.';
+ await run('renderTranslation()');
+ assert.equal(element('#natural-result').textContent,'The result turned out awesome.');
+ assert.deepEqual(Array.from(run('translationWordingAlternatives().map(x=>x.text)')),[
+  'The result turned out brilliant.'
+ ]);
+ assert.equal(requests.length,0,'source-attested Spanish examples need no API request');
+ // In reverse translation, the neutral wording stays primary. The reviewed
+ // Mexican expression is an optional choice, not a forced slang rewrite.
+ handler=async()=>ok('El resultado fue excelente.');
+ run('sourceLanguage="en-US";targetLanguage="es-MX";direction="en-ec"');
+ element('#translator-input').value='The result turned out awesome.';
+ await run('renderTranslation()');
+ assert.equal(element('#natural-result').textContent,'El resultado fue excelente.');
+ assert.equal(element('#translator-input').value,'The result turned out awesome.');
+ assert.deepEqual(Array.from(run('translationWordingAlternatives().map(x=>x.text)')),[
+  'El resultado quedó chingón.'
+ ]);
+ assert.equal(requests.length,1,'neutral reverse translation follows the established provider route');
+ fresh();
+ assert.equal(run('HablaSpanishContext.reviewedExample("Me puse el llucho para salir.",{source:"es-EC",target:"en-US"})'),null,
+  'same word in another region has a different sense and cannot be auto-picked');
+
+
+
+ // iPhone regression: the Bolivian setting must not produce
+ // "The concert was Bán" from the already curated regional phrase example.
+ for(const locale of ['es-BO','es-EC','es-PE','es-MX']){
+  for(const [target,primary] of [['en-US','The concert was awesome.'],['en-GB','The concert was brilliant.']]){
+   run('sourceLanguage='+JSON.stringify(locale)+';targetLanguage='+JSON.stringify(target)+';direction="ec-en";translationPurpose="everyday"');
+   for(const input of ['El concierto estuvo bacán','El concierto estuvo bacán.','¡El concierto estuvo bacán!','El concierto estuvo bacana','El concierto estuvo bacana.','El concierto estuvo bacano']){
+    element('#translator-input').value=input;
+    await run('renderTranslation()');
+    assert.equal(element('#natural-result').textContent,primary,locale+' '+target+' '+input);
+    assert.equal(element('#translator-input').value,input,'preserve the original source');
+    assert.deepEqual(Array.from(run('translationWordingAlternatives().map(x=>x.text)')),[
+     'The concert was great.','The concert was fantastic.','The concert was amazing.'
+    ]);
+    assert.match(element('#usage-note').textContent,/different wealthy-person noun in Bolivia/i);
+   }
+  }
+ }
+ // Real screen recording: user typed an unaccented/feminine variant,
+ // the translation fell through and the provider returned no result.
+ run('sourceLanguage="es-EC";targetLanguage="en-US";direction="ec-en";translationPurpose="everyday"');
+ for(const input of ['El concierto estuvo bacana','El concierto estuvo bacana.','El concierto estuvo bacano']){
+  element('#translator-input').value=input;
+  await run('renderTranslation()');
+  assert.equal(element('#natural-result').textContent,'The concert was awesome.');
+  assert.equal(element('#translator-input').value,input,'do not silently rewrite what user typed');
+  assert.ok(!element('#translation-result').hidden,'result visible without a retry');
+  assert.deepEqual(Array.from(run('translationWordingAlternatives().map(x=>x.text)')),[
+   'The concert was great.','The concert was fantastic.','The concert was amazing.'
+  ]);
+ }
+ assert.match(element('#usage-note').textContent,/positive bacán\/bacana/);
+ element('#translator-input').value='El concierto estuvo bacana';
+ await run('renderTranslation()');
+ assert.match(element('#usage-note').textContent,/gender-agreement mismatch/);
+ assert.equal(requests.length,0,'documented praise variations avoid failing provider and offline pack');
+
+ run('sourceLanguage="es-BO";targetLanguage="en-US";direction="ec-en"');
+ for(const [input,expected] of [
+  ['La fiesta estuvo bacán','The party was awesome.',
+  ['La fiesta estuvo bacana','The party was awesome.']],
+  ['La película fue bacán','The movie was awesome.'],
+  ['El evento está bacán','The event is awesome.']
+ ]){
+  element('#translator-input').value=input;
+  await run('renderTranslation()');
+  assert.equal(element('#natural-result').textContent,expected);
+ }
+ for(const unrelated of [
+  'Ese bacán tiene varios negocios.',
+  'El concierto estuvo aburrido.',
+  'El concierto estuvo bacán pero fue corto.',
+  'El concierto estuvo bacán en Bolivia.'
+ ]){
+  assert.equal(run('reviewedMeaningTranslation('+JSON.stringify(unrelated)+',{source:"es-BO",target:"en-US",purpose:"everyday"})'),null,
+   'do not invent or override other contexts: '+unrelated);
+ }
+ assert.equal(run('reviewedMeaningTranslation("El concierto estuvo bacán.",{source:"es-BO",target:"en-US",purpose:"academic"})'),null);
+ assert.equal(requests.length,0,'reviewed event praise bypasses mistranslating provider/cache');
+
+
+ // The user's two screenshots are two phonetic versions of ONE intended
+ // slogan. Prefer the contextual, user-confirmed meaning to provider gibberish.
+ for(const locale of ['es-MX','es-EC']){
+  run('sourceLanguage='+JSON.stringify(locale)+';targetLanguage="en-US";direction="ec-en";translationPurpose="everyday"');
+  for(const text of [
+   'Los pintores riatudos ,vergudos ,pijudos for ever',
+   'Los pintores pitudos ,vergudos ,pijudos for ever',
+   'Los pintores pitudos, vergudos, pijudos forever'
+  ]){
+   element('#translator-input').value=text;
+   await run('renderTranslation()');
+   assert.equal(element('#natural-result').textContent,
+    'Badass, hardcore, cool-as-hell painters, forever.','meaning of '+text);
+   assert.equal(element('#translator-input').value,text,'phonetic original preserved');
+   assert.deepEqual(Array.from(run('translationWordingAlternatives().map(x=>x.text)')),[
+    'These painters are badass, hardcore, and cool as hell, forever.',
+    'Those badass, hardcore painters, forever!',
+    'Hardcore painters for life!'
+   ]);
+   assert.match(element('#usage-note').textContent,/learner-confirmed intended meaning.*not independently verified spelling or region/i);
+  }
+ }
+ assert.equal(requests.length,0,'this reported phrase does not need a provider to get its vetted contextual meaning');
+ for(const text of [
+  'Los pintores pitudos, vergudos, pijudos for ever and beyond',
+  'Los pintores pitudos',
+  'Los pintores vergudos for ever',
+  'Los pintores pitudos, vergudos, pijudos for ever again'
+ ]){
+  assert.equal(run('reviewedMeaningTranslation('+JSON.stringify(text)+',{source:"es-MX",target:"en-US",purpose:"everyday"})'),null,
+   'no invented translation for unrelated or longer phrase');
+ }
+ assert.equal(run('reviewedMeaningTranslation("Los pintores pitudos, vergudos, pijudos for ever",{source:"es-MX",target:"en-US",purpose:"academic"})'),null);
+
  for (const [locale,word,meaning] of [
   ['es-EC','Guagua','young child'],['es-BO','guaguas','young children'],
   ['es-PE','Guagua','nursing baby'],['es-CU','Guagua','bus'],['es-MX','Guagua','bus'],
@@ -361,6 +558,35 @@ async function main(){
  failure=false;const before=requests.length;
  assert.equal(await run('requestGeneralTranslation(partial,"ec-en")'),context.partial);
  assert.equal(requests.length,before+1,'retry reuses successful chunks and requests only failed remainder');
+ // Generic safeguard: a provider or offline engine must not convert
+ // a full ordinary phrase into texting shorthand such as "TY".
+ fresh();handler=async()=>ok('TY');
+ await assert.rejects(run('requestGeneralTranslation("Muchas gracias por todo.","ec-en",{source:"es-BO",target:"en-US",onDevice:false})'),
+  e=>e.code==='unreliable_response');
+ assert.equal(run('translationChunkCache.size'),0,'unreliable provider output must not be cached');
+ fresh();handler=async text=>({
+  ok:true,status:200,json:async()=>({responseStatus:200,
+    responseData:{translatedText:'Thank you for coming.'},
+    matches:[{segment:text,translation:'TY',match:1},
+      {segment:text,translation:'Thanks for coming.',match:1}]})
+ });
+ run('capturedAlternatives=[]');
+ assert.equal(await run('requestGeneralTranslation("Gracias por venir.","ec-en",{source:"es-BO",target:"en-US",onDevice:false,receiveAlternatives:x=>capturedAlternatives=x})'),
+  'Thank you for coming.');
+ assert.deepEqual(Array.from(run('capturedAlternatives')),['Thanks for coming.'],
+  'provider alternatives keep valid exact-source wording but exclude unrequested abbreviations');
+ assert.equal(run('unrequestedTextingShorthand("TY","TY",{way:"ec-en"})'),false,
+  'genuine shorthand source should not be misclassified');
+ assert.equal(run('unrequestedTextingShorthand("TY","Gracias",{way:"ec-en",purpose:"academic"})'),false,
+  'academic quotations must remain untouched');
+ fresh();
+ const previousOffline=context.HablaOffline;
+ context.HablaOffline={shouldUse:()=>true,translate:async()=> 'TY'};
+ await assert.rejects(run('requestGeneralTranslation("Muchas gracias por todo.","ec-en",{source:"es-BO",target:"en-US",onDevice:true})'),
+  e=>e.code==='unreliable_response');
+ context.HablaOffline=previousOffline;
+ assert.equal(requests.length,0,'offline quality check does not send text to the online service');
+
  fresh();handler=async()=>({ok:true,status:200,json:async()=>({responseStatus:200,quotaFinished:true,responseData:{translatedText:'MYMEMORY WARNING: YOU USED ALL AVAILABLE FREE TRANSLATIONS FOR TODAY.'}})});
  await assert.rejects(run('requestGeneralTranslation("prueba nueva","ec-en")'),e=>e.code==='quota');
  assert.equal(run('translationChunkCache.size'),0,'quota warnings never become cached drafts');
@@ -387,6 +613,135 @@ async function main(){
  fresh();context.current=true;handler=async text=>{context.current=false;return ok(text);};
  await assert.rejects(run('requestGeneralTranslation(long,"ec-en",{isCurrent:()=>current})'),e=>e.code==='superseded');
  assert.equal(requests.length,1,'superseded passage stops sending remaining segments');
+ // Main translator recovery: service failure can use an already validated pack.
+ fresh();
+ let deviceCalls=0;
+ context.HablaOffline={ready:true,shouldUse:()=>false,translate:async()=>{deviceCalls++;return 'Creo que lo que sabes está relacionado con lo que sé.';}};
+ handler=async()=>{throw new TypeError('Failed to fetch');};
+ run('sourceLanguage="en-US";targetLanguage="es-BO";direction="en-ec";translationPurpose="everyday"');
+ element('#translator-input').value='I believe that what you know and what I know are closely related';
+ await run('renderTranslation()');
+ assert.equal(deviceCalls,1);
+ assert.equal(element('#translation-result').hidden,false);
+ assert.equal(element('#no-result').hidden,true);
+ assert.equal(run('lastCompletedTranslation.onDevice'),true,'fallback result is labelled on-device');
+ assert.match(element('#natural-result').textContent,/Creo/);
+ assert.equal(requests.length,1);
+ assert.match(element('#usage-note').innerHTML,/online service was attempted/);
+ // An iPhone can lose connectivity after an online request has started.
+ fresh();
+ handler=async()=>{context.navigator.onLine=false;throw new TypeError('Connection dropped');};
+ try {
+  await run('renderTranslation()');
+  assert.equal(requests.length,1);
+  assert.equal(deviceCalls,2,'a connection drop also recovers with the validated pack');
+  assert.equal(run('lastCompletedTranslation.onDevice'),true);
+  assert.match(element('#natural-result').textContent,/Creo/);
+ } finally {
+  context.navigator.onLine=true;
+ }
+ handler=async()=>{throw new TypeError('Failed to fetch');};
+ // Recovery can fail after the online request; never claim no online attempt.
+ fresh();context.HablaOffline={ready:true,repairNeeded:true,shouldUse:()=>false,translate:async()=>{throw Object.assign(new Error('Missing tokenizer.json'),{code:'offline_engine'});}};
+ await run('renderTranslation()');
+ assert.equal(requests.length,1);
+ assert.equal(element('#natural-result').textContent,'');
+ assert.equal(element('#translation-edit-status').textContent,'Translation failed. Your source text is preserved.');
+ assert.match(element('#no-result small').textContent,/online service failed, and on-device recovery/);
+ assert.match(element('#no-result small').textContent,/Repair the offline pack/);
+ assert.doesNotMatch(element('#no-result small').textContent,/No online service was used/);
+ assert.equal(element('#translator-input').value,'I believe that what you know and what I know are closely related');
+ // On-device-only failures must never send text online.
+ fresh();context.HablaOffline={ready:true,shouldUse:()=>true,translate:async()=>{throw Object.assign(new Error('Model unavailable'),{code:'offline_engine'});}};
+ await run('renderTranslation()');
+ assert.equal(requests.length,0);
+ assert.equal(element('#no-result').dataset.translationError,'offline_engine');
+ // An unavailable pack is not downloaded automatically to recover a request.
+ fresh();context.HablaOffline={ready:false,shouldUse:()=>false,translate:async()=>{throw Error('Must not use an unvalidated pack');}};
+ await run('renderTranslation()');
+ assert.equal(element('#no-result').dataset.translationError,'network');
+ assert.equal(requests.length,1);
+ context.HablaOffline=previousOffline;
+ // Habla independently produces alternative wording from the original
+ // source, even with zero provider matches. Curated greetings work offline.
+ fresh();context.HablaOffline={ready:true,shouldUse:()=>true,translate:async()=>{throw Error('Reviewed greeting should not need inference');}};
+ for(const locale of ['es-EC','es-BO','es-MX','es-VE','es-CU']){
+  run('sourceLanguage='+JSON.stringify(locale)+';targetLanguage="en-US";direction="ec-en";translationPurpose="everyday"');
+  element('#translator-input').value='¿Cómo andas?';
+  await run('renderTranslation()');
+  assert.equal(element('#natural-result').textContent,'How are you doing?');
+  assert.ok(run('translationWordingAlternatives().length')>=2);
+ }
+ fresh();
+ const independent=[];
+ context.HablaOffline={ready:true,shouldUse:()=>true,translate:async(text,way)=>way==='ec-en'?'The garden needs water.':'El jardín necesita agua.',
+  alternatives:async(text,way)=>{independent.push({text,way});return way==='ec-en'?['The garden needs water.','The garden needs watering.','The garden needs watering.',text]:['El jardín necesita agua.','Hay que regar el jardín.',text];}};
+ for(const [source,target,way,input,expected] of [
+  ['es-BO','en-GB','ec-en','El jardín necesita agua.','The garden needs watering.'],
+  ['en-US','es-EC','en-ec','The garden needs water.','Hay que regar el jardín.']
+ ]){
+  run('sourceLanguage='+JSON.stringify(source)+';targetLanguage='+JSON.stringify(target)+';direction='+JSON.stringify(way)+';translationPurpose="everyday"');
+  element('#translator-input').value=input;
+  await run('renderTranslation()');
+  const primary=element('#natural-result').textContent;
+  assert.equal(run('hablaAlternativeState().status'),'ready');
+  await run('generateHablaAlternatives()');
+  await run('generateHablaAlternatives()');
+  assert.equal(run('hablaAlternativeState().status'),'done');
+  const choices=Array.from(run('translationWordingAlternatives()'));
+  assert.ok(choices.some(c=>c.text===expected && /Habla on-device candidate/.test(c.label)));
+  assert.equal(choices.filter(c=>c.text===expected).length,1);
+  assert.ok(!choices.some(c=>c.text===input || c.text===primary));
+  assert.equal(element('#natural-result').textContent,primary);
+ }
+ assert.equal(independent.length,2,'one independent generation per source and locale pair');
+ assert.equal(requests.length,0,'independent candidates never upload the source');
+ // Swapping retains both completed texts and allows inference from the new source.
+ context.document.body={classList:{toggle(){}}};
+ context.document.querySelectorAll=()=>[];
+ run('swapDirection()');
+ assert.equal(element('#translator-input').value,'El jardín necesita agua.');
+ assert.equal(element('#natural-result').textContent,'The garden needs water.');
+ await run('generateHablaAlternatives()');
+ assert.deepEqual(independent.at(-1),{text:'El jardín necesita agua.',way:'ec-en'});
+ assert.equal(run('translationWordingAlternatives().filter(x=>x.localCandidate).length'),1);
+ run('swapDirection()');
+ await run('generateHablaAlternatives()');
+ assert.equal(independent.length,3,'swapping back reuses the exact cached route');
+ assert.equal(element('#natural-result').textContent,'El jardín necesita agua.');
+
+ let finishOld;
+ context.HablaOffline.alternatives=()=>new Promise(resolve=>{finishOld=resolve;});
+ element('#translator-input').value='The curtains are by the window.';
+ await run('renderTranslation()');
+ const previous=run('generateHablaAlternatives()');
+ element('#translator-input').value='The checked tablecloth needs washing.';
+ await run('renderTranslation()');
+ assert.equal(run('hablaAlternativeState().status'),'busy');
+ finishOld(['Las cortinas están junto a la ventana.']);
+ await previous;
+ assert.equal(run('hablaAlternativeState().status'),'ready');
+ assert.equal(run('translationWordingAlternatives().filter(x=>x.localCandidate).length'),0,'old candidates never appear on the current draft');
+ context.HablaOffline.alternatives=async()=>['EL JARDÍN NECESITA AGUA!'];
+ await run('generateHablaAlternatives()');
+ assert.equal(run('hablaAlternativeState().status'),'done');
+ assert.equal(run('translationWordingAlternatives().filter(x=>x.localCandidate).length'),0,'identical wording with changed punctuation is not an alternative');
+
+ context.HablaOffline.alternatives=async()=>['La paciencia puede llevarte muy lejos.','Poco a poco se anda lejos.'];
+ element('#translator-input').value=patienceEN;
+ await run('renderTranslation()');
+ await run('generateHablaAlternatives()');
+ const combined=run('translationWordingAlternatives()');
+ assert.equal(combined.filter(choice=>!choice.localCandidate).length,5,'all reviewed choices are retained');
+ assert.equal(combined.filter(choice=>choice.localCandidate).length,1,'a distinct model draft is visible beyond the reviewed limit');
+ context.HablaOffline.alternatives=async()=>['La tienda cierra en 12 minutos.','La tienda cierra pronto.','La tienda cierra dentro de 20 minutos.'];
+ element('#translator-input').value='The store closes in 20 minutes.';
+ await run('renderTranslation()');
+ await run('generateHablaAlternatives()');
+ assert.deepEqual(Array.from(run('translationWordingAlternatives().filter(choice=>choice.localCandidate).map(choice=>choice.text)')),
+  ['La tienda cierra dentro de 20 minutos.'],'candidates cannot change or omit numerical details');
+ assert.equal(requests.length,0);
+ context.HablaOffline=undefined;
  assert.ok(fs.readFileSync('sw.js','utf8').includes('new URL(event.request.url).origin !== self.location.origin'),'service worker does not replace API failures with cached HTML');
  console.log('Translation service checks passed: full input, UTF-8 limits, decimals, cached retries, quota warnings, timeout/offline/network/invalid responses, rate limits and stale batch cancellation.');
 }

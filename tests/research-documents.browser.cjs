@@ -35,7 +35,8 @@ async function checkPaper(browser, {file, width, ui, native}) {
     return route.abort();
   });
   await page.addInitScript(() => {
-    if(window!==window.top)return;
+    // Fixtures apply to the app, never Chromium's sandboxed document frames.
+    if (window !== window.top) return;
     localStorage.setItem('habla-tutorial-seen-v2', '1');
     window.hablaSharedPapers = [];
     Object.defineProperties(navigator, {
@@ -48,8 +49,8 @@ async function checkPaper(browser, {file, width, ui, native}) {
   });
   if (native) {
     await page.addInitScript({content:
-      'if(window===window.top){window.webkit = {messageHandlers: {hablaSpeech: {postMessage() {}}}};\n'
-      + fs.readFileSync(path.join(root, 'ios/HablaEcuador/NativeSpeech.js'), 'utf8') + '\n}'
+      'window.webkit = {messageHandlers: {hablaSpeech: {postMessage() {}}}};\n'
+      + fs.readFileSync(path.join(root, 'ios/HablaEcuador/NativeSpeech.js'), 'utf8')
     });
   }
   await page.goto(`${origin}/habla-ecuador/${file}?start=translate&ui=${ui}`);

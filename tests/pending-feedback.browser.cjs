@@ -19,7 +19,7 @@ const root=path.resolve(__dirname,'..');
     ?route.fulfill({path:local}):route.abort();
   });
   await page.addInitScript(()=>{
-   localStorage.setItem('habla-tutorial-seen-v2','1');
+   window===window.top && localStorage.setItem('habla-tutorial-seen-v2','1');
    window.feedbackShares=[];
    Object.defineProperty(navigator,'share',{configurable:true,value:async data=>feedbackShares.push(data)});
   });

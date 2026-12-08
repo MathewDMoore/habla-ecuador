@@ -15,7 +15,7 @@ async function main() {
       const errors = [];
       page.on("pageerror", error => errors.push(error.message));
       await page.addInitScript(() => {
-        localStorage.setItem("habla-tutorial-seen-v2","1");
+        window===window.top && localStorage.setItem("habla-tutorial-seen-v2","1");
         localStorage.setItem("habla-ecuador-conversation-playback-v1","spoken");
         window.faceRecordings = [];
         window.SpeechRecognition = class {

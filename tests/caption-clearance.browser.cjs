@@ -3,7 +3,7 @@ const pw=require(process.env.HABLA_PLAYWRIGHT_MODULE||'playwright');
 (async()=>{const engine=process.env.HABLA_BROWSER_ENGINE||'webkit',b=await pw[engine].launch(engine==='chromium'?{args:['--no-sandbox']}:{});
 try{for(const width of [320,390]){
  const p=await b.newPage({viewport:{width,height:844},serviceWorkers:'block'});
- await p.addInitScript(()=>{localStorage.setItem('habla-tutorial-seen-v2','1');window.__hablaNativeInlineVideo=true;});
+ await p.addInitScript(()=>{window===window.top && localStorage.setItem('habla-tutorial-seen-v2','1');window.__hablaNativeInlineVideo=true;});
  await p.route('**/*',r=>{const u=new URL(r.request().url()),file=path.join(__dirname,'..',u.pathname.replace('/habla-ecuador/',''));return u.origin==='https://mathewdmoore.github.io'&&fs.existsSync(file)&&fs.statSync(file).isFile()?r.fulfill({path:file}):r.abort();});
  await p.goto('https://mathewdmoore.github.io/habla-ecuador/index.html?start=music');
  await p.locator('#ve-youtube-try').click();
