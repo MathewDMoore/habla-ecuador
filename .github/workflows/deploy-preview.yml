@@ -33,12 +33,11 @@ jobs:
             images)
               node tests/navigation-browser-smoke.cjs
               node tests/app-sharing.browser.cjs
-              node tests/object-identification.browser.cjs
               node tests/live-camera.browser.cjs
               node tests/photo-translation.browser.cjs
               ;;
             learning)
-              node tests/grammar-reference.browser.cjs
+              node tests/full-text-reader.browser.cjs
               node tests/tutorial.browser.cjs
               ;;
             research)

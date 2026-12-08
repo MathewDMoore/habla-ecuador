@@ -2,7 +2,15 @@
 
 A polished, easy-to-learn translation app for Maria on iPhone or another smartphone, shareable with other users. Prioritize a clear phone experience, reliable translation/voice controls, editable drafts, private document handling, offline capability and free-tier hosting. Phone installation guidance and Share app controls remain pending. Build 69 extends screenshot import with local area selection and contrast handling.
 
-## Build 278 candidate — source-linked proverb
+## Build 279 candidate — independent offline alternatives
+
+This candidate reconciles [PR #211](https://github.com/MathewDMoore/habla-ecuador/pull/211) with the released build 278. With a validated translation pack, Habla can generate alternatives for short everyday text without using an online provider. Swapping a completed pair preserves both texts, and suggestions for that direction use the new source. The inline and expanded readers share one request. Duplicate wording and candidates that change numeric details are filtered out.
+
+The source-linked Ecuadorian and Bolivian wording, comparisons, U.S. and U.K. English, pronunciation, copy and speaking practice from build 278 remain available. Suggestions from the model appear in their own group as machine drafts. The model can misread ambiguous words, as it did with “checked” in “checked tablecloth” during testing. Only reviewed entries carry claims about regional usage.
+
+The original research-document and tutorial WebKit failures did not reproduce locally on released main or the original #211 head. The tutorial regression now waits for the direct-link overlay and confirms the actual touch target before tapping. Before release, use the physical iPhone to cold-launch the candidate with Airplane Mode on and Wi-Fi off, translate a new phrase, and check alternatives on both sides of a language swap.
+
+## Build 278 — source-linked proverb
 
 Habla matches the complete steady-progress proverb and reviewed variants before the translation engine for everyday Ecuadorian or Bolivian Spanish paired with U.S. or U.K. English. The bundled wording, usage notes and source labels work offline. Source links open the original material when connected. Pronunciation and speaking practice use the device's available voice and recognition support.
 
