@@ -1,5 +1,20 @@
 const phrases = [
   {
+    en:"How are you doing?", es:"¿Cómo andas?", natural:"¿Cómo andas?",
+    exactMatch:true, sharedSpanish:true,
+    register:"Informal greeting · shared Spanish / Saludo informal",
+    note:"An informal question about how someone is doing, not necessarily how they walk. No country-exclusive claim. / Pregunta informal sobre cómo está alguien; no necesariamente sobre su manera de caminar.",
+    alternatives:{en:[
+      {text:"How are you?",label:"Neutral / Neutro",note:"¿Cómo estás? · Ordinary friendly greeting."},
+      {text:"How are things?",label:"Conversational / Conversacional",note:"¿Cómo van las cosas? · Asks how things are generally going."},
+      {text:"How’s it going?",label:"Casual / Informal",note:"¿Qué tal? · Relaxed greeting, not necessarily a request for details."}
+    ],es:[
+      {text:"¿Cómo estás?",label:"Neutral / Neutro",note:"How are you? · Informal singular address."},
+      {text:"¿Qué tal?",label:"Casual / Informal",note:"How’s it going? · Brief everyday greeting."},
+      {text:"¿Cómo te va?",label:"Conversational / Conversacional",note:"How are things going? · Asks about someone’s situation."}
+    ]}
+  },
+  {
     en:"Thank you.", us:"Thank you.", uk:"Thank you.",
     es:"Gracias.", natural:"Gracias.", exactMatch:true, sharedSpanish:true,
     register:"Everyday gratitude · shared Spanish",
@@ -4802,6 +4817,45 @@ function setTranslationPurpose(purpose, rerender=true) {
   if (rerender && input?.value.trim()) renderTranslation();
 }
 
+// Independent local model suggestions are never claimed as dictionary evidence.
+const hablaAlternativeCache = new Map();
+function hablaAlternativeKey(){
+  const c=lastCompletedTranslation;
+  if(!c || translationPurpose!=="everyday" || c.purpose!=="everyday" || c.swapPair || c.historyRestored || c.documentDraft || c.musicSourceMode==="auto" || importedDocument || documentImportActive || musicCapturedText===c.source ||
+    c.source!==$("#translator-input").value.trim() || c.sourceLanguage!==sourceLanguage || c.targetLanguage!==targetLanguage || languageFamily(sourceLanguage)===languageFamily(targetLanguage) ||
+    !c.source || c.source.length>400 || /[\r\n]/.test(c.source))return "";
+  return JSON.stringify([c.source,c.sourceLanguage,c.targetLanguage,c.purpose]);
+}
+function hablaAlternativeState(){
+  const key=hablaAlternativeKey();
+  if(!key)return {key:"",status:"unavailable"};
+  const entry=hablaAlternativeCache.get(key);
+  return {key,status:entry?.status || (typeof HablaOffline!=="undefined" && HablaOffline.ready && typeof HablaOffline.alternatives==="function" ? "ready" : "unavailable")};
+}
+async function generateHablaAlternatives(){
+  const {key,status}=hablaAlternativeState();
+  if(!key)return;
+  const previous=hablaAlternativeCache.get(key);
+  if(status==="pending")return previous.promise;
+  if(status==="done" || (status!=="ready" && status!=="failed"))return;
+  if(typeof HablaOffline==="undefined" || !HablaOffline.ready || typeof HablaOffline.alternatives!=="function")return;
+  const c=lastCompletedTranslation;
+  const entry={status:"pending",choices:[]};
+  hablaAlternativeCache.set(key,entry);
+  if(hablaAlternativeCache.size>32)for(const [old,value] of hablaAlternativeCache){if(old!==key && value.status!=="pending"){hablaAlternativeCache.delete(old);break;}}
+  entry.promise=(async()=>{
+    try{
+      const outputs=await HablaOffline.alternatives(c.source,c.way);
+      if(!Array.isArray(outputs))throw new Error("No candidate list");
+      entry.choices=outputs.filter(text=>typeof text==="string" && text.trim())
+        .map(text=>languageFamily(c.targetLanguage)==="en" ? convertEnglishVariety(text,c.targetLanguage,{source:c.source,purpose:c.purpose}) : refineSpanishOrthography(text,c.source))
+        .filter(text=>!unrequestedTextingShorthand(text,c.source,{way:c.way,purpose:c.purpose}));
+      entry.status="done";
+    }catch{entry.status="failed";}
+  })();
+  return entry.promise;
+}
+
 // Existing local wording choices; tone is described only where the phrase supplies it.
 function translationWordingAlternatives() {
   const completed=lastCompletedTranslation;
@@ -4846,7 +4900,10 @@ function translationWordingAlternatives() {
     note:"Exact source match. Review the wording in context. / Coincide con el texto original. Revisa la variante en contexto."
   }));
   return choices.flatMap(choice=>typeof choice.text==="string" ? choice.text.split(" / ").map(text=>({...choice,text:text.trim()})) : [])
-    .concat(regionalChoices,providerChoices)
+    .concat(regionalChoices,providerChoices, (hablaAlternativeCache.get(hablaAlternativeKey())?.choices || []).map(text=>({
+      text,label:"Habla on-device candidate / Propuesta local de Habla",
+      note:"Generated independently from the original text; check meaning and register. Not verified regional usage. / Generada a partir del original; revisa el sentido y registro. Uso regional no verificado."
+    })))
     .map(choice=>({...choice,text:choice.text.trim()}))
     .filter(choice=>{
       const key=wordingKey(choice.text);

@@ -19,7 +19,7 @@ jobs:
       - uses: actions/setup-node@v6
         with:
           node-version: '24'
-      - run: node tests/offline-translation.test.cjs && node tests/offline-readiness.test.cjs && node tests/offline-retention.test.cjs
+      - run: node tests/translation-service.test.cjs && node tests/offline-translation.test.cjs && node tests/offline-readiness.test.cjs && node tests/offline-retention.test.cjs
       - run: npm install --prefix "$RUNNER_TEMP/habla-offline-smoke" --no-package-lock --no-save playwright@1.62.1
       - run: node "$RUNNER_TEMP/habla-offline-smoke/node_modules/playwright/cli.js" install --with-deps --only-shell chromium webkit
       - name: Real Chromium inference; download only public pack with zero personal-data uploads
