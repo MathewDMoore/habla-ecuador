@@ -2,6 +2,24 @@
 
 A polished, easy-to-learn translation app for Maria on iPhone or another smartphone, shareable with other users. Prioritize a clear phone experience, reliable translation/voice controls, editable drafts, private document handling, offline capability and free-tier hosting. Phone installation guidance and Share app controls remain pending. Build 69 extends screenshot import with local area selection and contrast handling.
 
+## Build 278 candidate — source-linked proverb
+
+Habla matches the complete steady-progress proverb and reviewed variants before the translation engine for everyday Ecuadorian or Bolivian Spanish paired with U.S. or U.K. English. The bundled wording, usage notes and source labels work offline. Source links open the original material when connected. Pronunciation and speaking practice use the device's available voice and recognition support.
+
+The main Spanish proverb is attested in Ecuador and Bolivia. The comparison shows a Santa Cruz variant, a step-by-step form documented in both countries, and a clearly labeled editorial paraphrase linked to a related Ecuadorian example. The English proverb is documented in both varieties and uses the same wording. Research mode, questions, quotations and longer passages use the existing translator.
+
+“With patience, you get far.” and “Con paciencia, llegas lejos.” retain their primary translations in both directions. The local entry adds editorial English and Spanish wording alongside separately labeled, related expressions with their own sources. Swapping a completed pair preserves its two texts and loads the choices appropriate to the new direction. The exact match applies to Ecuadorian and Bolivian Spanish paired with U.S. or U.K. English. Other regional routes retain their existing translation rules.
+
+December 7 reproduction: live build 277 produced both expected drafts from a provider fixture with no matching alternatives, and the alternatives list was empty in each direction. The candidate's native-bridge WebKit regression checks that the Alternatives control is visible with playback notes closed and that the regional evidence and general options remain available after a swap. The candidate uses reviewed wording. The model-generated suggestions proposed separately in PR #211 are outside this change.
+
+## Build 277 — stable offline translation checkpoint
+
+Habla 0.27.66/build 277 shipped from commit `92f2a2edb3418ead4a3975e815a47df7a026cb4d` in [PR #210](https://github.com/MathewDMoore/habla-ecuador/pull/210). The user confirmed on December 5, 2026 that the offline pack validated, On-device only worked, Bolivian Spanish → U.S. English and the reverse both produced working translations, and the language swap worked. Wi-Fi was off during the follow-up test, and cellular service was still available.
+
+The real-model browser regression exercises the translator editor in both directions, the swap control, preservation of the completed text pair and On-device only preference, and translation after an offline reopen where the browser supports it. It checks for zero requests to the online translation provider.
+
+Physical acceptance still pending: force-quit Habla, enable Airplane Mode, turn Wi-Fi off in iOS Settings, and relaunch Habla. Enter new text so the test requires a fresh translation from the downloaded model. Confirm a draft appears with On-device only enabled. This checks a cold launch of the installed app independently from the browser reload test.
+
 ## Build 83 — paired music passage review
 
 Keeps the latest 20 successfully translated music passages paired with their
