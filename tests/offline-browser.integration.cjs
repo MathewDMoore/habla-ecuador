@@ -52,7 +52,7 @@ async function main(){
   await context.setOffline(true);
   const source=page.locator('#source-language-select'),target=page.locator('#target-language-select');
   const input=page.locator('#translator-input'),draft=page.locator('#natural-result');
-  const assertPatienceAlternatives=async()=>{
+  const assertPatienceAlternatives=async(english,spanish)=>{
     // Chromium can report onLine=true after a service-worker reload even
     // while the context blocks network requests. This endpoint bypasses caching.
     const internetBlocked=await page.evaluate(async()=>{
@@ -68,8 +68,8 @@ async function main(){
     await choices.getByText('La paciencia te lleva lejos.',{exact:true}).waitFor();
     assert.equal(await choices.count(),5);
     await page.locator('#swap-button').click();
-    assert.equal(await source.inputValue(),'es-BO');
-    assert.equal(await target.inputValue(),'en-US');
+    assert.equal(await source.inputValue(),spanish);
+    assert.equal(await target.inputValue(),english);
     assert.equal(await draft.textContent(),'With patience, you get far.');
     await choices.getByText('Patience can take you a long way.',{exact:true}).waitFor();
     assert.equal(await choices.count(),5);
@@ -100,7 +100,7 @@ async function main(){
   const proverbChoices=page.locator('#inline-alternatives-list .full-reader-alternative-card');
   await proverbChoices.first().waitFor();
   assert.equal(await proverbChoices.count(),3,'source-linked wording remains available offline');
-  await assertPatienceAlternatives();
+  await assertPatienceAlternatives('en-US','es-BO');
   assert.equal(await page.locator('#offline-use').isChecked(),true,'swapping preserves local-only mode');
   await page.locator('#inline-translation-alternatives').evaluate(el=>el.open=false);
   const novelSource='The garden needs water before sunset.';
@@ -114,15 +114,21 @@ async function main(){
       return {status:hablaAlternativeState().status,choices:translationWordingAlternatives().filter(c=>c.localCandidate).map(c=>c.text)};
     });
     assert.equal(status,'done','the real on-device worker completed inference in each direction');
+    assert.ok(choices.length,'the novel fixture produces a distinct local candidate in this direction');
     assert.equal(new Set(choices).size,choices.length);
     assert.ok(!choices.includes(expectedDraft));
     assert.equal((await draft.textContent()).trim(),expectedDraft,'generation does not change the draft');
     realAlternatives.push(choices);
     await page.locator('#swap-button').click();
   }
-  assert.ok(realAlternatives.some(choices=>choices.length),'the novel fixture produces a distinct local candidate');
   console.log(JSON.stringify({novelAlternatives:realAlternatives}));
   console.log('Bolivian Spanish ↔ U.S. English editor, swap and real on-device translations passed.');
+  await source.selectOption('en-GB');
+  await target.selectOption('es-EC');
+  await assertPatienceAlternatives('en-GB','es-EC');
+  console.log('Ecuadorian Spanish ↔ U.K. English reviewed alternatives passed offline in both directions.');
+  await source.selectOption('en-US');
+  await target.selectOption('es-BO');
   const translateCached=async()=>{
     const checks=await page.evaluate(async()=>{
       const safely=async work=>{
@@ -147,7 +153,7 @@ async function main(){
     if(!checks.data.ok) {
       if(browserKind!=='webkit'||!/Load failed/.test(checks.data.error||''))
         throw Error('Offline service-worker fetch failed: '+checks.data.error);
-      console.log('Linux WebKit offline-emulation blocked fetch(), but the dictionary is present in Cache Storage. Safari/iPhone service-worker retrieval remains unverified.');
+      console.log('WebKit offline emulation blocked fetch(), but the dictionary is present in Cache Storage. Safari/iPhone service-worker retrieval remains unverified.');
     }
     return {
       es:checks.es.value,en:checks.en.value,
@@ -180,15 +186,15 @@ async function main(){
     assert.equal(await source.inputValue(),'en-US');
     assert.equal(await target.inputValue(),'es-BO');
     await translateFromEditor('The water is cold.','agua');
-    await assertPatienceAlternatives();
+    await assertPatienceAlternatives('en-US','es-BO');
     assertRealResults(await translateCached());
     offlineReopen=true;
   } catch(error) {
-    // Headless Linux WebKit may fail offline navigation at the browser level
+    // Headless WebKit may fail offline navigation at the browser level
     // even when cached inference succeeded before reloading. Never claim
     // cold-reopening worked in that case; still require offline inference.
     if(browserKind!=='webkit'||!/WebKit encountered an internal error/.test(error?.message||''))throw error;
-    console.log('Linux WebKit cannot complete an offline page reload in this runner. Cached inference PASSED while offline; Safari/iPhone cold reopen is unverified.');
+    console.log('This WebKit runner could not reload offline. Cached inference passed while offline. Safari/iPhone cold reopen is still unverified.');
   }
   assert.equal(onlineTranslationCalls,0);
   console.log(JSON.stringify({browser:browserKind,offlineInference:true,offlineReopen,actualModels:true,...results,onlineTranslationCalls}));
