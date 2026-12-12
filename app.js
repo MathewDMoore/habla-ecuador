@@ -102,7 +102,7 @@ const phrases = [
   { en:"I was cleared to go back to work today with no limitations, but I convinced the doctor to give me another week to recover.", es:"Hoy me autorizaron a volver al trabajo sin restricciones, pero convencí al doctor de que me diera una semana más para recuperarme.", natural:"Hoy me dieron el alta para volver al trabajo sin restricciones, pero convencí al doctor de que me diera una semana más para recuperarme.", note:"Me dieron el alta is natural for medical clearance. Para recuperarme sounds more idiomatic than a literal translation of healing time.", register:"Medical/work · neutral Ecuador", keys:["hoy me dieron el alta","me autorizaron a volver al trabajo"] },
 ];
 
-const APP_VERSION = "0.27.67 · build 278";
+const APP_VERSION = "0.27.74 · build 285";
 
 const TRANSLATOR_LANGUAGES = {
   "en-US": {label:"U.S. English", family:"en", voice:"en-US"},
@@ -420,7 +420,11 @@ function speakerName(role) {
 }
 
 const DEFAULT_SPEAKER_REGIONS = {
+  Mathew:{country:"en-US",city:"Worland",region:"Wyoming",residence:"Laramie, Wyoming",originCorrection:"wyoming-2026-12"},
   Maria:{country:"es-EC",city:"Guayaquil"}, Eddie:{country:"es-CU",city:"Holguín",region:"Oriente"},
+  Alexander:{country:"es-VE",originCorrection:"venezuela-2026-12"},
+  Antonio:{country:"es-MX",region:"Tamaulipas",originCorrection:"tamaulipas-2026-12"},
+  Christofer:{country:"es-MX",city:"Monterrey",originCorrection:"monterrey-2026-12"},
   Silvia:{country:"es-BO",city:""}, Annalise:{country:"es-PA",city:"",originCorrection:"panama-2026-11"}, Grayson:{country:"es-VE",city:"Caracas"}, Ayssel:{country:"es-MX",city:""}
 };
 function speakerRegionKey(name) { return String(name).trim().normalize("NFC").toLowerCase(); }
@@ -430,6 +434,29 @@ function readSpeakerRegions() {
     if(!saved || typeof saved!=="object" || Array.isArray(saved))return {};
     // Apply the owner's confirmed origin correction once, preserving language choices.
     for(const [key,profile] of Object.entries(saved)) {
+      if(speakerRegionKey(key)==="mathew" && profile && typeof profile==="object" && profile.originCorrection!=="wyoming-2026-12") {
+        if(!profile.country && !profile.city && !profile.region) {
+          profile.country="en-US";profile.city="Worland";profile.region="Wyoming";
+        }
+        profile.residence="Laramie, Wyoming";
+        profile.originCorrection="wyoming-2026-12";
+      }
+      if(speakerRegionKey(key)==="alexander" && profile && typeof profile==="object" && profile.originCorrection!=="venezuela-2026-12") {
+        if(!profile.country && !profile.city && !profile.region)profile.country="es-VE";
+        profile.originCorrection="venezuela-2026-12";
+      }
+      if(speakerRegionKey(key)==="antonio" && profile && typeof profile==="object" && profile.originCorrection!=="tamaulipas-2026-12") {
+        if(!profile.country && !profile.city && !profile.region) {
+          profile.country="es-MX";profile.region="Tamaulipas";
+        }
+        profile.originCorrection="tamaulipas-2026-12";
+      }
+      if(speakerRegionKey(key)==="christofer" && profile && typeof profile==="object" && profile.originCorrection!=="monterrey-2026-12") {
+        if(!profile.country && !profile.city && !profile.region) {
+          profile.country="es-MX";profile.city="Monterrey";
+        }
+        profile.originCorrection="monterrey-2026-12";
+      }
       if(speakerRegionKey(key)!=="annalise" || !profile || typeof profile!=="object" || profile.originCorrection==="panama-2026-11")continue;
       if(profile.country==="es-PE") {
         profile.country="es-PA";profile.city="";profile.region="";
@@ -449,6 +476,7 @@ function speakerRegionProfile(name) {
     country:Object.hasOwn(TRANSLATOR_LANGUAGES,profile.country||"") ? profile.country : "",
     city:typeof profile.city==="string" ? profile.city.slice(0,80) : "",
     region:typeof profile.region==="string" ? profile.region.slice(0,80) : "",
+    residence:typeof profile.residence==="string" ? profile.residence.slice(0,160) : "",
     originCorrection:profile.originCorrection,
     locales:profile.locales && typeof profile.locales==="object" ? profile.locales : {}};
 }
@@ -1535,7 +1563,9 @@ function speakerCountryLabel(country) {
 }
 function conversationProfileRegion(name) {
   const profile=speakerRegionProfile(name);
-  return [profile.city,profile.region,speakerCountryLabel(profile.country)].filter(Boolean).join(", ") || "Region not set / Región sin indicar";
+  const origin=[profile.city,profile.region,speakerCountryLabel(profile.country)].filter(Boolean).join(", ");
+  if(profile.residence)return [origin, `Lives in / Vive en ${profile.residence}`].filter(Boolean).join(" · ");
+  return origin || "Region not set / Región sin indicar";
 }
 function syncSpeakerRegion(role) {
   const name=speakerName(role), profile=speakerRegionProfile(name), region=conversationProfileRegion(name);
@@ -1598,8 +1628,8 @@ function speakerRegionIndex(query="") {
   return [...unique.values()].map(name=>{
     const profile=speakerRegionProfile(name);
     const country=speakerCountryLabel(profile.country);
-    return {name,city:profile.city,region:profile.region,country,location:conversationProfileRegion(name)};
-  }).filter(person=>!search||normalize([person.name,person.city,person.region,person.country].join(" ")).includes(search))
+    return {name,city:profile.city,region:profile.region,residence:profile.residence,country,location:conversationProfileRegion(name)};
+  }).filter(person=>!search||normalize([person.name,person.city,person.region,person.country,person.residence].join(" ")).includes(search))
     .sort((a,b)=>a.name.localeCompare(b.name,"es"));
 }
 function renderSpeakerRegionIndex() {
@@ -1608,7 +1638,7 @@ function renderSpeakerRegionIndex() {
   const query=document.querySelector('#people-region-search')?.value||"";
   const people=speakerRegionIndex(query);
   results.innerHTML=people.map(person=>`<article class="person-index-item">
-    <div><strong data-ui-content>${escapeHtml(person.name)}</strong><p>${escapeHtml(person.city||"City not specified / Ciudad sin indicar")}</p><p>${escapeHtml(person.region||"Region/state not specified / Región o estado sin indicar")}</p><p>${escapeHtml(person.country||"Country not specified / País sin indicar")}</p></div>
+    <div><strong data-ui-content>${escapeHtml(person.name)}</strong><p>${escapeHtml(person.city||"City not specified / Ciudad sin indicar")}</p><p>${escapeHtml(person.region||"Region/state not specified / Región o estado sin indicar")}</p><p>${escapeHtml(person.country||"Country not specified / País sin indicar")}</p>${person.residence ? `<p>Lives in / Vive en ${escapeHtml(person.residence)}</p>` : ""}</div>
     <div class="person-index-actions"><button type="button" data-ui-content data-index-person="${escapeHtml(person.name)}" data-index-role="english" aria-label="${escapeHtml(person.name)} · Person 1 / Persona 1" aria-pressed="${speakerRegionKey(speakerName("english"))===speakerRegionKey(person.name)}">Person 1 / Persona 1</button><button type="button" data-ui-content data-index-person="${escapeHtml(person.name)}" data-index-role="spanish" aria-label="${escapeHtml(person.name)} · Person 2 / Persona 2" aria-pressed="${speakerRegionKey(speakerName("spanish"))===speakerRegionKey(person.name)}">Person 2 / Persona 2</button><button type="button" class="person-index-edit" data-ui-content data-edit-person="${escapeHtml(person.name)}" aria-label="${escapeHtml(person.name)} · Edit location / Editar ubicación">Edit location / Editar ubicación</button></div>
   </article>`).join("");
   const status=document.querySelector('[data-people-index-status]');
@@ -7230,7 +7260,7 @@ function init() {
       HablaTutorial.bind({navigate:openView,launchQuery}));
   }
   const updateRegistration = "serviceWorker" in navigator
-    ? navigator.serviceWorker.register("sw.js?v=278", {updateViaCache:"none"}).catch(() => null)
+    ? navigator.serviceWorker.register("sw.js?v=285", {updateViaCache:"none"}).catch(() => null)
     : Promise.resolve(null);
   if(typeof HablaUpdates!=="undefined") HablaUpdates.start({version:APP_VERSION,registration:updateRegistration,isProtected:()=>Boolean(
     recognition || activeRecognitionButton || dictionaryPracticeSession || lessonStep > 1 || musicListening || musicCapturedText || musicPassages.length

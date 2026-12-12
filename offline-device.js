@@ -19,8 +19,8 @@ const HablaOffline = (() => {
   // Never mark it valid from file presence alone, and never delete other app data.
   let repairNeeded = false;
   // Match the cached app release instead of leaving the worker on an older build.
-  const workerVersion = document.currentScript?.src?.match(/\?[^#]*/)?.[0] || "?v=278";
-  const releaseBuild = /(?:\?|&)v=(\d+)/.exec(workerVersion)?.[1] || "278";
+  const workerVersion = document.currentScript?.src?.match(/\?[^#]*/)?.[0] || "?v=285";
+  const releaseBuild = /(?:\?|&)v=(\d+)/.exec(workerVersion)?.[1] || "285";
   const expectedShellCache = `habla-ecuador-v${releaseBuild}`;
   const pending = new Map();
   const fail = (code, message) => Object.assign(new Error(message), {code});
