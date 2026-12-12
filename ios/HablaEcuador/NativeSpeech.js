@@ -307,7 +307,7 @@
     summary.textContent = "Playback & translation notes";
     tools.append(summary);
     for (const node of [...result.children]) {
-      if (!node.matches(".result-label, #natural-result")) tools.append(node);
+      if (!node.matches(".result-label, #natural-result, #inline-translation-alternatives")) tools.append(node);
     }
     result.append(tools);
     const style = document.createElement("style");

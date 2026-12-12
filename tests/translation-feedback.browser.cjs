@@ -162,9 +162,10 @@ try{for(const file of ['index.html','translator.html'])for(const width of [320,3
  const panel=page.locator('#translation-speaking-practice .dictionary-practice'),mic=panel.locator('.dictionary-practice-mic');
  const layout=await page.evaluate(()=>{
   const text=document.querySelector('#natural-result'),host=document.querySelector('#translation-speaking-practice'),mic=host.querySelector('.dictionary-practice-mic');
-  return {adjacent:text.nextElementSibling===host,textTop:text.getBoundingClientRect().top,textBottom:text.getBoundingClientRect().bottom,micTop:mic.getBoundingClientRect().top,micBottom:mic.getBoundingClientRect().bottom,height:innerHeight};
+  const alternatives=document.querySelector('#inline-translation-alternatives');
+  return {adjacent:text.nextElementSibling===alternatives && alternatives.nextElementSibling===host,textTop:text.getBoundingClientRect().top,textBottom:text.getBoundingClientRect().bottom,micTop:mic.getBoundingClientRect().top,micBottom:mic.getBoundingClientRect().bottom,height:innerHeight};
  });
- assert.equal(layout.adjacent,true,'practice comes before copy, playback and alternatives');
+ assert.equal(layout.adjacent,true,'the alternatives summary follows the draft and practice precedes copy and playback');
  assert.ok(layout.textTop>=0&&layout.micBottom<layout.height-65,'translation and microphone fit together above bottom navigation');
  assert.ok(layout.micTop-layout.textBottom<190,'no intervening secondary controls');
  assert.equal(await panel.locator('.translation-practice-controls .dictionary-practice-status').count(),1,'readiness stays beside the microphone when scrolling');

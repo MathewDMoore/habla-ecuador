@@ -913,9 +913,9 @@ const HablaSpanishContext = (() => {
   }
   // Reuse the existing source-linked sentence examples instead of requiring
   // every dictionary example to be copied into a translator-only phrase list.
-  // Only exact, unambiguous examples within an attested country are automatic;
-  // neither a related spelling nor an example from another region is proof.
-  function reviewedExample(text,{source='es-EC',target='en-US',purpose='everyday'}={}) {
+  // Match complete examples. A unique match from elsewhere can explain the
+  // sentence, with its attribution kept separate from the selected country.
+  function reviewedExample(text,{source='es-EC',target='en-US',purpose='everyday',allowOtherRegion=false}={}) {
     if(purpose==='academic')return null;
     const spanishToEnglish=source.startsWith('es-') && target.startsWith('en-');
     const englishToSpanish=source.startsWith('en-') && target.startsWith('es-');
@@ -928,30 +928,65 @@ const HablaSpanishContext = (() => {
       .replace(/[.!?¡¿]+$/u,'').replace(/\s+/gu,' ').trim();
     const key=sentenceKey(sourceText);
     if(!key)return null;
-    const matches=vocabularyBatch.filter(entry=>
-      entry.regionalSenseAttested===true && entry.regions?.includes(region) &&
-      entry.exampleEs && entry.exampleUs && entry.exampleUk &&
-      sentenceKey(spanishToEnglish ? entry.exampleEs
-        : source==='en-GB' ? entry.exampleUk : entry.exampleUs)===key);
+    const englishVariety=source==='en-GB' ? 'Uk' : 'Us';
+    const matches=vocabularyBatch.filter(entry=>{
+      if(entry.regionalSenseAttested!==true || !entry.exampleEs || !entry.exampleUs || !entry.exampleUk)return false;
+      if(spanishToEnglish)return sentenceKey(entry.exampleEs)===key;
+      return [entry['example'+englishVariety],...(entry['exampleAlternatives'+englishVariety] || [])]
+        .some(example=>sentenceKey(example)===key);
+    });
     // When more than one documented sense shares an example, do not guess.
-    if(matches.length!==1)return null;
-    const entry=matches[0];
+    const localMatches=matches.filter(entry=>entry.regions?.includes(region));
+    const candidates=localMatches.length || !spanishToEnglish || !allowOtherRegion ? localMatches : matches;
+    if(candidates.length!==1)return null;
+    const entry=candidates[0];
+    const local=entry.regions.includes(region);
     const translated=spanishToEnglish
       ? (target==='en-GB' ? entry.exampleUk : entry.exampleUs) : entry.exampleEs;
     const counterpart=spanishToEnglish
       ? (target==='en-GB' ? entry.exampleUs : entry.exampleUk) : '';
-    const alternatives=counterpart && sentenceKey(counterpart)!==sentenceKey(translated)
-      ? [{text:counterpart,
+    const alternatives=[];
+    if(spanishToEnglish){
+      const variety=target==='en-GB' ? 'Uk' : 'Us';
+      for(const wording of entry['exampleAlternatives'+variety] || []){
+        alternatives.push({
+          text:wording,label:'Alternative wording / Otra redacción',url:entry.url,lang:target,
+          note:'Editorial wording for the same dictionary-attested sense. ' + entry.scope
+        });
+      }
+      if(counterpart && sentenceKey(counterpart)!==sentenceKey(translated)){
+        alternatives.push({
+          text:counterpart,lang:target==='en-GB'?'en-US':'en-GB',
           label:target==='en-GB'?'U.S. English example / Ejemplo de EE. UU.':'U.K. English example / Ejemplo británico',
-          note:'Editorial translation of the same documented regional sense. This is not proof that the varieties require different wording.',
-          url:entry.url}] : [];
+          note:'Editorial translation of the same documented regional sense. ' + entry.scope,url:entry.url
+        });
+      }
+      for(const contrast of vocabularyBatch.filter(row=>!local && row!==entry && row.regionalSenseAttested===true &&
+        row.speech===entry.speech && row.regions?.includes(region))){
+        alternatives.push({
+          text:contrast[ target==='en-GB' ? 'uk' : 'us' ],
+          label:'Different regional sense / Otro sentido regional',
+          note:contrast.scope + ' This sense belongs to a different example. ' + contrast.exampleEs,
+          url:contrast.url,comparisonOnly:true
+        });
+      }
+    } else {
+      for(const wording of entry.exampleAlternativesEs || []){
+        alternatives.push({
+          text:wording,label:'Descriptive wording / Redacción descriptiva',lang:target,
+          note:'Editorial wording for the same dictionary-attested sense. ' + entry.scope,url:entry.url
+        });
+      }
+    }
     return {
-      text:translated,
-      alternatives,
-      literal:'Exact regional dictionary example, not a general-purpose automatic paraphrase.',
-      note:[entry.scope,entry.note,
-        'The regional sense is dictionary-attested, but this example translation is editorial and awaits native-speaker review. The country setting must match the documented region.'].filter(Boolean).join(' '),
-      url:entry.url,term:entry.term,region,exampleId:entry.id
+      text:translated,alternatives,local,
+      literal:'Exact source-linked example / Ejemplo con fuente',
+      note:[
+        local ? '' : 'This exact sentence matches an editorial example of a sense documented in another country. / Esta frase coincide con un ejemplo editorial de un uso documentado en otro país.',
+        entry.scope,entry.note,
+        'The regional sense is dictionary-attested. The example translation is editorial and awaits native-speaker review.'
+      ].filter(Boolean).join(' '),
+      url:entry.url,term:entry.term,region:local ? region : entry.regions[0],exampleId:entry.id
     };
   }
 
@@ -966,7 +1001,7 @@ const HablaSpanishContext = (() => {
       if (entry.variety && entry.variety!==variety) continue;
       const local=entry.regions.includes(region);
       if (!spanishSource && !local) continue;
-      for (const output of outputs) results.push({text:output,local,url:entry.url,
+      for (const output of outputs) results.push({text:output,local,comparisonOnly:!local,url:entry.url,
         label:(local ? '' : 'Other region / Otra región · ')+entry.register,
         note:[entry.scope,entry.note].filter(Boolean).join(' ')});
     }

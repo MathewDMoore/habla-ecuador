@@ -18,6 +18,13 @@ assert.equal(reviewedExample('Ese guambra llegó temprano.',{source:'es-EC',targ
 assert.equal(reviewedExample('That kid arrived early.',{source:'en-US',target:'es-EC'}).text,
  'Ese guambra llegó temprano.');
 assert.equal(reviewedExample('That kid arrived early.',{source:'en-US',target:'es-BO'}),null);
+const hatContext=reviewedExample('Me puse el llucho para salir',{source:'es-EC',target:'en-US',allowOtherRegion:true});
+assert.equal(hatContext.local,false);
+assert.equal(hatContext.region,'es-BO');
+assert.ok(hatContext.alternatives.some(choice=>choice.comparisonOnly && /Ecuador/.test(choice.note)));
+assert.equal(reviewedExample('Before I went out, I put on the woollen hat with earflaps.',{source:'en-GB',target:'es-BO'}).text,
+ 'Me puse el llucho para salir.');
+assert.equal(reviewedExample('sentón',{source:'es-EC',target:'en-US',allowOtherRegion:true}),null);
 const mexicanExample=reviewedExample('El resultado quedó chingón.',{source:'es-MX',target:'en-US'});
 assert.equal(mexicanExample.text,'The result turned out awesome.');
 assert.equal(mexicanExample.alternatives.length,1);

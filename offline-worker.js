@@ -90,7 +90,7 @@ async function handle(message) {
     }
     return {directions:2};
   }
-  if (message.type !== "translate") throw new Error("Unknown offline request.");
+  if (message.type !== "translate" && message.type !== "alternatives") throw new Error("Unknown offline request.");
   let engine;
   try { engine = await load(message.way); }
   catch(error) {
@@ -101,6 +101,19 @@ async function handle(message) {
   }
   const tokens = await engine.tokenizer(message.text);
   if (tokens.input_ids.dims.at(-1) > 500) throw new Error("This segment is too long for the offline model. Shorten the section and retry.");
+  if (message.type === "alternatives") {
+    if (tokens.input_ids.dims.at(-1) > 120) throw new Error("Alternative generation is limited to short passages.");
+    // Separate, bounded inference: the primary translation is not replaced.
+    const outputs = await engine(message.text,{max_new_tokens:192,num_beams:4,num_return_sequences:4,early_stopping:true});
+    const choices=[];
+    for(const item of outputs){
+      const value=item?.translation_text?.trim();
+      if(!value || choices.includes(value))continue;
+      const candidateTokens=await engine.tokenizer(value);
+      if(candidateTokens.input_ids.dims.at(-1)<190)choices.push(value);
+    }
+    return choices;
+  }
   const output = await engine(message.text, {max_new_tokens:512, num_beams:1});
   const result = output[0]?.translation_text;
   if (typeof result !== "string" || !result.trim()) throw new Error("The on-device model returned no translation.");
