@@ -195,9 +195,16 @@ function refreshAlternatives(box=$("#full-reader-alternatives-list")){
    ?"Generating on-device alternatives… / Generando alternativas en el dispositivo…"
    :"Waiting for the previous on-device request… / Esperando la solicitud anterior…");
   status.setAttribute("role","status");box.append(status);
- } else if(!choices.length || (state.status==="done" && !showingLocal))box.append(element("p",null,"",state.status==="done"
-   ?"No distinct candidate was returned. / No se obtuvo otra variante distinta."
-   :"No reviewed alternative is available. A validated offline pack is required for Habla-generated suggestions on supported short text. / No hay alternativa revisada; se requiere el paquete sin conexión validado para generar propuestas en textos breves."));
+ } else if(!choices.length || (state.status==="done" && !showingLocal)){
+  let message="No verified alternative is available for this text. / No hay otra versión verificada para este texto.";
+  if(state.status==="done")
+   message="No distinct candidate was returned. / No se obtuvo otra variante distinta.";
+  if(state.reason==="pack")
+   message=state.online
+    ? "No verified alternative is available. To generate suggestions on this device, validate the pack under Offline translation. / No hay otra versión verificada. Valida el paquete en Traducción sin conexión para generar sugerencias."
+    : "No verified alternative is available. Reconnect to validate the pack for on-device suggestions. / No hay otra versión verificada. Vuelve a conectarte para validar el paquete y generar sugerencias.";
+  box.append(element("p",null,"",message));
+ }
  } catch(error){box.replaceChildren(element("p",null,"","Alternatives could not load. Close and reopen to retry. / No se pudieron cargar las alternativas. Cierra y abre para reintentar."));console.warn("Alternative wording unavailable",error);}
 }
 

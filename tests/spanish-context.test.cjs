@@ -267,3 +267,14 @@ assert.equal(workSense('El camello tiene una joroba.'),false);
 assert.equal(workSense('El camello de la zapatería.'),false);
 assert.equal(workSense('El camello es grande.'),false);
 console.log('Spanish context checks passed: affection, pleasure, ambiguity, regional clues, research/quote protection and incomplete images.');
+
+for (const [source,draft] of [
+ ['Hoy me tocó camellar bastante. ¿Y a ti cómo te fue?', 'Hoy me tocó trabajar bastante. ¿Y a ti cómo te fue?'],
+ ['Camellábamos con María. José camelló ayer.', 'Trabajábamos con María. José trabajó ayer.'],
+ ['Espero que camelles mañana; yo estaré camellando.', 'Espero que trabajes mañana; yo estaré trabajando.'],
+ ['Camellarán y ya han camellado.', 'Trabajarán y ya han trabajado.']
+]) assert.equal(prepare(source,{source:'es-EC'}),draft);
+for (const source of ['Se llama Camello.', 'La palabra es «camellar».', '"camellar" es un verbo.', 'Vimos un camello.', '¿Dónde puedo encontrar camello?', 'Camello habló con María.']) {
+ assert.equal(prepare(source,{source:'es-EC'}),source);
+}
+assert.equal(prepare('Hoy camellaré.',{source:'es-MX'}),'Hoy camellaré.');

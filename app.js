@@ -117,7 +117,7 @@ const phrases = [
   { en:"I was cleared to go back to work today with no limitations, but I convinced the doctor to give me another week to recover.", es:"Hoy me autorizaron a volver al trabajo sin restricciones, pero convencí al doctor de que me diera una semana más para recuperarme.", natural:"Hoy me dieron el alta para volver al trabajo sin restricciones, pero convencí al doctor de que me diera una semana más para recuperarme.", note:"Me dieron el alta is natural for medical clearance. Para recuperarme sounds more idiomatic than a literal translation of healing time.", register:"Medical/work · neutral Ecuador", keys:["hoy me dieron el alta","me autorizaron a volver al trabajo"] },
 ];
 
-const APP_VERSION = "0.27.75 · build 286";
+const APP_VERSION = "0.27.76 · build 287";
 
 const TRANSLATOR_LANGUAGES = {
   "en-US": {label:"U.S. English", family:"en", voice:"en-US"},
@@ -3548,14 +3548,34 @@ async function requestGeneralTranslation(text, way=direction, {purpose=translati
   const image=inputType==='image'&&purpose!=='academic';
   const music=inputType==='music'&&purpose!=='academic';
   const sourceDraft=image?imageParagraphText(text):text;
-  // Normalize only the provider request for explicit Spanish/English
-  // code-switches. Never replace the learner's entered source text.
-  const mixedPrepared=typeof HablaMixedTranslation!=='undefined'
-    ? HablaMixedTranslation.prepare(sourceDraft,{source,target,purpose,way}) : sourceDraft;
-  const prepared=way==='ec-en'&&typeof HablaSpanishContext!=='undefined'
-    ? HablaSpanishContext.prepare(mixedPrepared,{purpose,source}) : mixedPrepared;
-  const protectedDocument = purpose === "academic" ? protectResearchTokens(text) : {text:prepared,restore:value=>value};
-  const chunks = splitLongTranslationText(protectedDocument.text);
+  // Normalize translation input while keeping speaker labels and line breaks
+  // outside both engines. A provider may otherwise localize a person's name.
+  function prepareSegment(segment) {
+    const mixed = typeof HablaMixedTranslation!=="undefined"
+      ? HablaMixedTranslation.prepare(segment,{source,target,purpose,way}) : segment;
+    return way==="ec-en" && typeof HablaSpanishContext!=="undefined"
+      ? HablaSpanishContext.prepare(mixed,{purpose,source}) : mixed;
+  }
+  const everydaySpanish = way==="ec-en" && purpose==="everyday" && !inputType && !chunkProgress;
+  const speakerPrefix = /^([ \t]*\p{L}[\p{L}\p{M} .’'-]{0,47}[ \t]+—[ \t]+)(?=\S)/u;
+  const lines = sourceDraft.split(/(\r?\n)/u);
+  const dialogue = everydaySpanish && lines.some(line=>speakerPrefix.test(line));
+  const pieces = dialogue ? lines.flatMap((line,index)=>{
+    if(index % 2)return [{text:line,separator:true}];
+    const prefix=speakerPrefix.exec(line)?.[0];
+    return prefix ? [{text:prefix,separator:true},{text:line.slice(prefix.length)}] : [{text:line}];
+  }) : [{text:sourceDraft}];
+  const protectedDocument = purpose==="academic" ? protectResearchTokens(text) : {restore:value=>value};
+  const chunks = pieces.flatMap(piece=>{
+    if(piece.separator)return [piece];
+    const prepared=purpose==="academic" ? protectedDocument.text : prepareSegment(piece.text);
+    // Send explicit closing questions separately so they are not dropped
+    // when an engine returns a translation of the preceding statement.
+    const segments=everydaySpanish ? prepared.split(/(?<=[.!?])([ \t\r\n]+)(?=¿)/u) : [prepared];
+    return segments.flatMap((segment,index)=>index % 2
+      ? [{text:segment,separator:true}]
+      : splitLongTranslationText(segment));
+  });
   if (!onDevice && chunks.filter(chunk => !chunk.separator).length > 20) throw translationFailure("research_limit");
   const translated = [];
   const captureAlternatives = !onDevice && purpose !== "academic" && !inputType
@@ -3564,7 +3584,9 @@ async function requestGeneralTranslation(text, way=direction, {purpose=translati
     const chunk=chunks[index];
     if (!isCurrent()) throw translationFailure("superseded");
     const cached=chunk.separator?undefined:chunkProgress?.read(index,chunk.text);
-    const reviewedPart=chunk.separator?null:reviewedCourtesyTranslation(chunk.text,{source,target,purpose});
+    const reviewedPart=chunk.separator ? null
+      : dialogue && /^¿me acompañas\?$/iu.test(chunk.text) ? "Will you join me?"
+      : reviewedCourtesyTranslation(chunk.text,{source,target,purpose});
     const draft=chunk.separator ? chunk.text : reviewedPart !== null ? reviewedPart : cached !== undefined ? cached : (onDevice ? await HablaOffline.translate(chunk.text,way) : await requestTranslationChunk(chunk.text,way,purpose,captureAlternatives));
     if (!isCurrent()) throw translationFailure("superseded");
     if(!chunk.separator && unrequestedTextingShorthand(draft,chunk.text,{way,purpose}))
@@ -4873,10 +4895,14 @@ function hablaAlternativeKey(){
 }
 function hablaAlternativeState(){
   const key=hablaAlternativeKey();
-  if(!key)return {key:"",status:"unavailable"};
+  if(!key)return {key:"",status:"unavailable",reason:"ineligible"};
   const entry=hablaAlternativeCache.get(key);
   if(activeHablaAlternativeKey && activeHablaAlternativeKey!==key && !entry?.choices.length)return {key,status:"busy"};
-  return {key,status:entry?.status || (typeof HablaOffline!=="undefined" && HablaOffline.ready && typeof HablaOffline.alternatives==="function" ? "ready" : "unavailable")};
+  if(entry?.status==="done")return {key,status:"done"};
+  if(typeof HablaOffline==="undefined" || typeof HablaOffline.alternatives!=="function")
+    return {key,status:"unavailable",reason:"unsupported"};
+  if(!HablaOffline.ready)return {key,status:"unavailable",reason:"pack",online:navigator.onLine!==false};
+  return {key,status:entry?.status || "ready"};
 }
 function notifyHablaAlternatives(){
   document.dispatchEvent?.(new Event("habla-alternatives-changed"));
@@ -4895,7 +4921,10 @@ async function generateHablaAlternatives(){
   if(hablaAlternativeCache.size>32)for(const [old,value] of hablaAlternativeCache){if(old!==key && value.status!=="pending"){hablaAlternativeCache.delete(old);break;}}
   entry.promise=(async()=>{
     try{
-      const outputs=await HablaOffline.alternatives(c.source,c.way);
+      const input=c.way==="ec-en" && typeof HablaSpanishContext!=="undefined"
+        ? HablaSpanishContext.prepare(c.source,{source:c.sourceLanguage,purpose:c.purpose})
+        : c.source;
+      const outputs=await HablaOffline.alternatives(input,c.way);
       if(!Array.isArray(outputs))throw new Error("No candidate list");
       // Reject candidates that add, drop or change numeric details.
       const numbers=text=>JSON.stringify(text.match(/[+−-]?\p{Nd}+(?:[.,]\p{Nd}+)*/gu) || []);
@@ -7370,7 +7399,7 @@ function init() {
       HablaTutorial.bind({navigate:openView,launchQuery}));
   }
   const updateRegistration = "serviceWorker" in navigator
-    ? navigator.serviceWorker.register("sw.js?v=286", {updateViaCache:"none"}).catch(() => null)
+    ? navigator.serviceWorker.register("sw.js?v=287", {updateViaCache:"none"}).catch(() => null)
     : Promise.resolve(null);
   if(typeof HablaUpdates!=="undefined") HablaUpdates.start({version:APP_VERSION,registration:updateRegistration,isProtected:()=>Boolean(
     recognition || activeRecognitionButton || dictionaryPracticeSession || lessonStep > 1 || musicListening || musicCapturedText || musicPassages.length

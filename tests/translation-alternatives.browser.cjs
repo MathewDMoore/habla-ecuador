@@ -118,10 +118,20 @@ async function run(browser, width, native) {
 
     await translate('es-EC', 'en-US', 'sentón', 'The provider has no verified meaning.');
     assert.equal(await cards.count(), 0);
-    assert.match(await panel.textContent(), /No reviewed alternative is available/);
+    assert.match(await panel.textContent(), /validate the pack under Offline translation/);
+    const statusBeforeOffline = await page.evaluate(() => hablaAlternativeState());
+    assert.equal(statusBeforeOffline.reason, 'pack');
+    assert.equal(statusBeforeOffline.online, true);
+    assert.equal(await draft.textContent(), 'The provider has no verified meaning.');
 
     const callsBeforeOffline = providerCalls.length;
     await context.setOffline(true);
+    await summary.tap();
+    await summary.tap();
+    await panel.getByText(/Reconnect to validate the pack/).waitFor({state:'visible'});
+    const offlineState = await page.evaluate(() => hablaAlternativeState());
+    assert.equal(offlineState.reason, 'pack');
+    assert.equal(offlineState.online, false);
     assert.equal(await page.evaluate(() => navigator.onLine), false);
     await page.evaluate(() => {
       Object.defineProperty(HablaOffline, 'ready', {configurable: true, value: true});

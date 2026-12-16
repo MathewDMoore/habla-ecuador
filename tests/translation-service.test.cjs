@@ -12,6 +12,59 @@ const run=code=>vm.runInContext(code,context);
 const ok=text=>({ok:true,status:200,json:async()=>({responseStatus:200,responseData:{translatedText:text}})});
 const fresh=()=>{requests=[];run('translationChunkCache.clear()');};
 async function main(){
+ const dialogue=[
+  "Hoy me tocó camellar bastante. ¿Y a ti cómo te fue?",
+  "Mateo — Estuve trabajando desde temprano. Terminamos tarde porque había mucha gente.",
+  "Amigo — ¿Y ahora qué tienes ganas de hacer?",
+  "Mateo — Quiero caminar un rato y después descansar. ¿Me acompañas?"
+ ].join("\n");
+ const expectedParts=[
+  ["Hoy me tocó trabajar bastante.", "I had to work quite a lot today."],
+  ["¿Y a ti cómo te fue?", "How did your day go?"],
+  ["Estuve trabajando desde temprano. Terminamos tarde porque había mucha gente.", "I was working from early this morning. We finished late because there were a lot of people."],
+  ["¿Y ahora qué tienes ganas de hacer?", "And what do you feel like doing now?"],
+  ["Quiero caminar un rato y después descansar.", "I want to walk for a while and then rest."]
+ ];
+ const expectedDialogue=[
+  expectedParts[0][1]+" "+expectedParts[1][1],
+  "Mateo — "+expectedParts[2][1],
+  "Amigo — "+expectedParts[3][1],
+  "Mateo — "+expectedParts[4][1]+" Will you join me?"
+ ].join("\n");
+ const translations=new Map(expectedParts);
+ context.dialogue=dialogue;
+ handler=async text=>{assert.ok(translations.has(text),text);return ok(translations.get(text));};
+ run('sourceLanguage="es-EC";targetLanguage="en-US";direction="ec-en";');
+ for(const onDevice of [false,true]){
+  fresh();
+  const deviceRequests=[];
+  context.HablaOffline={shouldUse:()=>onDevice,translate:async text=>{
+   deviceRequests.push(text);
+   assert.ok(translations.has(text),text);
+   return translations.get(text);
+  }};
+  element('#translator-input').value=dialogue;
+  await run('renderTranslation()');
+  assert.equal(element('#natural-result').textContent,expectedDialogue);
+  assert.equal(element('#translator-input').value,dialogue);
+  assert.deepEqual(onDevice?deviceRequests:requests,expectedParts.map(([spanish])=>spanish));
+  assert.deepEqual(onDevice?requests:deviceRequests,[]);
+ }
+ context.HablaOffline=undefined;
+ fresh();
+ run('sourceLanguage="es-EC";targetLanguage="en-US";direction="ec-en";');
+ const reproduction = 'Hoy me tocó camellar bastante. ¿Y a ti cómo te fue?';
+ const reproductionSegments = ['Hoy me tocó trabajar bastante.', '¿Y a ti cómo te fue?'];
+ handler=async text=>ok(new Map([
+  [reproductionSegments[0], 'I had to work quite a lot today.'],
+  [reproductionSegments[1], 'How did your day go?']
+ ]).get(text));
+ element('#translator-input').value=reproduction;
+ await run('renderTranslation()');
+ assert.equal(element('#natural-result').textContent,'I had to work quite a lot today. How did your day go?');
+ assert.equal(element('#translator-input').value,reproduction);
+ assert.deepEqual(requests,reproductionSegments);
+ fresh();
  const steady='Little by little, you go far.';
  const spanishProverb='Poco a poco, se llega lejos.';
  for(const [source,target,firstAlternative] of [
@@ -745,6 +798,7 @@ async function main(){
  await run('renderTranslation()');
  assert.equal(run('hablaAlternativeState().status'),'unavailable',
   'unconstrained machine beams cannot reintroduce an unsupported regional sense beside the reviewed example');
+ assert.equal(run('hablaAlternativeState().reason'),'ineligible');
  assert.equal(requests.length,0);
  context.HablaOffline=undefined;
  assert.ok(fs.readFileSync('sw.js','utf8').includes('new URL(event.request.url).origin !== self.location.origin'),'service worker does not replace API failures with cached HTML');

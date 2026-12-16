@@ -48,8 +48,36 @@ const HablaSpanishContext = (() => {
     }
     return findings;
   }
+  // ASALE records the work sense in Ecuador. Preserve the regular -ar
+  // inflection when normalizing the verb for a general translation engine.
+  const camellarEndings = [
+    'ar ando ado ada ados adas ad',
+    'o as ás a amos áis an e es és emos éis en',
+    'é aste ó amos asteis aron',
+    'aba abas ábamos abais aban',
+    'ara aras áramos arais aran ase ases ásemos aseis asen',
+    'are ares áremos areis aren',
+    'aré arás ará aremos aréis arán aría arías aríamos aríais arían'
+  ].join(' ').replaceAll(' ','|');
+  const camellarForm = new RegExp(`(?<![\\p{L}\\p{N}_])camell(?:${camellarEndings})(?![\\p{L}\\p{N}_])`,'giu');
+  function prepareEcuadorianWork(text) {
+    const editable = unquoted(text).replace(/«[^»]*»/gu,quote=>" ".repeat(quote.length));
+    return text.replace(camellarForm,(word,index)=>{
+      if(!editable.slice(index,index+word.length).trim())return word;
+      const before = editable.slice(0,index).split(/[.!?¿¡\n]/u).at(-1);
+      const after = editable.slice(index+word.length).split(/[.!?¿¡\n]/u)[0];
+      if(nameContext.test(before+word+after))return word;
+      if(/^camell[oa]s?$/iu.test(word) &&
+        (/^C/u.test(word) || /\b(?:el|la|los|las|un|una|unos|unas|mi|tu|su|este|esta|ese|esa|al|del|buscar|conseguir|encontrar|tener)\s*$/iu.test(before)))return word;
+      // A title-cased form within a sentence can be a person's name.
+      if(before.trim() && /^C[\p{Ll}]/u.test(word))return word;
+      const stem = word===word.toUpperCase() ? 'TRABAJ' : word[0]==='C' ? 'Trabaj' : 'trabaj';
+      return stem+word.slice(6);
+    });
+  }
   function prepare(text,{purpose='everyday',source='es-EC'}={}) {
     if(purpose==='academic')return text;
+    if(source==='es-EC')text=prepareEcuadorianWork(text);
     const sizes=text.replace(/\bchiquit[oa]s?\b/gi,(word,index,whole)=>{
       const start=whole.slice(0,index).split(/[.!?\n]/).at(-1),end=whole.slice(index+word.length).split(/[.!?\n]/)[0];
       const clause=start+word+end;
@@ -368,6 +396,7 @@ const HablaSpanishContext = (() => {
     if(causalAddress(value))add('que after an invitation','Here que introduces a reason for the invitation: because or for. Other uses of que can mean that or which.','https://dle.rae.es/que');
     if(/\bqu[eé]\s+rico\b/i.test(value))add('qué rico',pleasure(value)?'The touch or affection context suggests pleasure: that feels so good. Food, wealth and irony require different readings.':'Could express delicious taste, pleasure or another evaluation. Review the surrounding meaning; this expression alone does not identify a country.','https://dle.rae.es/rico');
     if(/\bte\s+quiero\b/i.test(value))add('te quiero','Often I love you in an affectionate exchange; wanting someone is another possible reading. Review the relationship and tone before editing.','https://dle.rae.es/querer');
+    if(source==='es-EC' && prepareEcuadorianWork(text)!==text)add('camellar','Popular Ecuadorian usage: to work or keep at a task requiring effort. The original wording is preserved.',asale('camellar'));
     if(/\bcamello\b/i.test(value))add('camello',`Ecuador, Mexico and Colombia record a work or job sense; Bolivia also records a shoemaking tool. The animal meaning remains possible. ${workSense(value)?'Employment context supports the work sense.':'No clear employment context was found.'}`,'https://www.asale.org/damer/camello');
     if(/(?:^|\s)ñañ[oa](?=$|[\s,.!?])/i.test(value))add('ñaño / ñaña','Sibling usages occur in Ecuador and Bolivia; friend usages also occur in Peru and parts of Bolivia. A single word cannot establish the speaker’s country.','https://www.asale.org/damer/ñaño');
     if(/\bguagua\b/i.test(value))add('guagua','Baby or child in Ecuador and Bolivia; bus in some Caribbean usages. Keep the source variety that you know and check the sentence.','https://www.asale.org/damer/guagua');
