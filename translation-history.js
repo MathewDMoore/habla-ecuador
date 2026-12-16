@@ -1,48 +1,68 @@
-/* Habla Ecuador: small, device-local, searchable text translation history.
-   Successful everyday text only. No cloud sync, audio, photos or research papers. */
+/* Device-local archive for completed everyday text translations. */
 (function(root){
 "use strict";
 const KEY="habla-ecuador-translation-history-v1";
-const LIMIT=30,MAX_SOURCE=4000,MAX_TARGET=6000;
+const DATABASE="habla-ecuador-translation-history";
+const PAGE_SIZE=30,MAX_SOURCE=8000,MAX_TARGET=24000;
 const $=s=>typeof document!=="undefined"?document.querySelector(s):null;
-const storage=()=>{try{return localStorage;}catch{return null;}};
 const clean=s=>String(s||"").normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLocaleLowerCase().trim();
 const validLocale=s=>/^(?:en|es)-[A-Z]{2}$/.test(s);
 function sanitize(item){
  if(!item||typeof item!=="object")return null;
- const {source,target,sourceLanguage,targetLanguage}=item;
+ const {source,target,sourceLanguage,targetLanguage,date}=item;
  if(typeof source!=="string"||typeof target!=="string"||!source.trim()||!target.trim()
    ||source.length>MAX_SOURCE||target.length>MAX_TARGET
    ||!validLocale(sourceLanguage)||!validLocale(targetLanguage))return null;
- return {id:typeof item.id==="string"&&item.id.length<90?item.id:"",
-   source,target,sourceLanguage,targetLanguage,
-   date:typeof item.date==="string"&&!Number.isNaN(Date.parse(item.date))?item.date:new Date().toISOString()};
+ return {id:JSON.stringify([sourceLanguage,targetLanguage,source]),source,target,sourceLanguage,targetLanguage,
+   date:typeof date==="string"&&!Number.isNaN(Date.parse(date))?new Date(date).toISOString():""};
 }
-function read(store=storage()){
+function readLegacy(){
  try{
-  const json=JSON.parse(store?.getItem(KEY)||"null");
-  if(!json||json.version!==1||!Array.isArray(json.items))return {enabled:true,items:[]};
-  return {enabled:json.enabled!==false,items:json.items.map(sanitize).filter(Boolean).slice(0,LIMIT)};
- }catch{return {enabled:true,items:[]};}
+  const json=JSON.parse(localStorage.getItem(KEY)||"null");
+  if(json?.version===1&&Array.isArray(json.items))
+   return {enabled:json.enabled!==false,items:json.items.map(sanitize).filter(Boolean)};
+ }catch{}
+ return {enabled:true,items:[]};
 }
-function write(state,store=storage()){
- try{store?.setItem(KEY,JSON.stringify({version:1,enabled:state.enabled,items:state.items}));return Boolean(store);}
- catch{return false;}
-}
-function add(state,item){
- const value=sanitize(item);
- if(!value)return false;
- const found=state.items.find(entry=>entry.source===value.source&&
-   entry.sourceLanguage===value.sourceLanguage&&entry.targetLanguage===value.targetLanguage);
- value.id=found?.id||("h"+Date.now().toString(36)+Math.random().toString(36).slice(2,9));
- value.date=new Date().toISOString();
- state.items=[value,...state.items.filter(entry=>entry.id!==value.id)].slice(0,LIMIT);
- return true;
-}
-function search(items,query){
+function search(items,query,label=x=>x){
  const value=clean(query);
  if(!value)return items;
- return items.filter(item=>clean([item.source,item.target,item.sourceLanguage,item.targetLanguage].join(" ")).includes(value));
+ return items.filter(item=>clean([item.source,item.target,item.date,
+   item.sourceLanguage,item.targetLanguage,label(item.sourceLanguage),label(item.targetLanguage)].join(" ")).includes(value));
+}
+function transact(db,mode,run){
+ return new Promise((resolve,reject)=>{
+  const transaction=db.transaction(["entries","settings"],mode);
+  transaction.onabort=()=>reject(transaction.error||new Error("History transaction aborted"));
+  transaction.oncomplete=()=>resolve(result());
+  const result=run(transaction.objectStore("entries"),transaction.objectStore("settings"))||(()=>undefined);
+ });
+}
+async function openArchive(){
+ const db=await new Promise((resolve,reject)=>{
+  const request=indexedDB.open(DATABASE,1);
+  request.onupgradeneeded=()=>{
+   request.result.createObjectStore("entries",{keyPath:"id"});
+   request.result.createObjectStore("settings");
+  };
+  request.onerror=()=>reject(request.error);
+  request.onblocked=()=>reject(new Error("History database upgrade blocked"));
+  request.onsuccess=()=>resolve(request.result);
+ });
+ db.onversionchange=()=>db.close();
+ const legacy=readLegacy();
+ await transact(db,"readwrite",(entries,settings)=>{
+  const enabled=settings.get("autoSave");
+  enabled.onsuccess=()=>{
+   if(enabled.result!==undefined)return;
+   // Legacy items are newest first. Write older duplicates first.
+   for(const item of legacy.items.reverse())entries.put(item);
+   settings.put(legacy.enabled,"autoSave");
+  };
+ });
+ // Delete the legacy copy only after the migration transaction commits.
+ try{localStorage.removeItem(KEY);}catch{}
+ return db;
 }
 function create(tag,cls,text){
  const el=document.createElement(tag);
@@ -55,40 +75,68 @@ function button(text,action){
  if(action)el.dataset.historyAction=action;
  return el;
 }
-let state=read(),panel=null,list=null,searchBox=null,count=null,status=null,enabledControl=null,
-  getCurrent=null,restore=null,languageLabel=x=>x,queued=null,saveTimer=0,bound=false;
+let state=readLegacy(),total=state.items.length,panel=null,list=null,searchBox=null,count=null,status=null,enabledControl=null,
+  getCurrent=null,restore=null,languageLabel=x=>x,more=null,visible=PAGE_SIZE,archive=null,channel=null,bound=false;
 function signal(message){
  if(status)status.textContent=message;
 }
-function commit(){
- if(!write(state)){signal("Could not save on this device. Check browser storage settings. / No se pudo guardar en este dispositivo.");return false;}
- return true;
+async function refresh(){
+ const db=await archive;
+ const includeRows=panel.open;
+ const result=await transact(db,"readonly",(entries,settings)=>{
+  const stored=includeRows?entries.getAll():entries.count(),enabled=settings.get("autoSave");
+  return ()=>({enabled:enabled.result!==false,stored:stored.result});
+ });
+ state.enabled=result.enabled;
+ total=includeRows?result.stored.length:result.stored;
+ if(includeRows)state.items=result.stored.sort((a,b)=>b.date.localeCompare(a.date));
+ redraw();
 }
-function addCurrent(entry,explicit=false){
+function storageError(){
+ redraw();
+ signal("History storage is unavailable on this device. / El almacenamiento del historial no está disponible en este dispositivo.");
+}
+async function commit(run){
+ try{
+  await transact(await archive,"readwrite",run);
+  channel?.postMessage("changed");
+  await refresh();
+  return true;
+ }catch{storageError();return false;}
+}
+async function addCurrent(entry,explicit=false){
  if(!entry||entry.purpose!=="everyday"||entry.music||entry.document||entry.incomplete){
   if(explicit)signal("Only completed everyday text translations can be saved here. / Solo se pueden guardar traducciones completas de texto cotidiano.");
-  return false;
+  return;
  }
- if(!add(state,entry)){
-  if(explicit)signal("This passage is too long for recent history. / Este texto es demasiado largo para el historial reciente.");
-  return false;
+ const value=sanitize(entry);
+ if(!value){
+  if(explicit)signal("This passage exceeds the history entry size limit. / Este texto supera el límite de tamaño del historial.");
+  return;
  }
- if(!commit())return false;
- redraw();
- if(explicit)signal("Saved on this device. / Guardado en este dispositivo.");
- return true;
+ if(await commit((entries,settings)=>{
+  const preference=settings.get("autoSave");
+  preference.onsuccess=()=>{
+   if(!explicit && preference.result===false)return;
+   const previous=entries.get(value.id);
+   previous.onsuccess=()=>{
+    value.date=previous.result?.date ?? new Date().toISOString();
+    entries.put(value);
+   };
+  };
+ }) && explicit)signal("Saved on this device. / Guardado en este dispositivo.");
 }
 function queue(get){
- if(!state.enabled)return;
- clearTimeout(saveTimer);
- queued=get;saveTimer=setTimeout(()=>{
-  saveTimer=0;const callback=queued;queued=null;
-  if(!state.enabled)return;
-  try{addCurrent(callback?.(),false);}catch{}
- },1600);
+ if(!archive)return;
+ try{void addCurrent(get());}catch{}
 }
+let dateFormatter;
 function dateLabel(date){
- try{return new Intl.DateTimeFormat(undefined,{dateStyle:"medium",timeStyle:"short"}).format(new Date(date));}
+ if(!date)return "Date unknown / Fecha desconocida";
+ try{
+  dateFormatter??=new Intl.DateTimeFormat(undefined,{dateStyle:"medium",timeStyle:"short"});
+  return dateFormatter.format(new Date(date));
+ }
  catch{return date;}
 }
 async function copyItem(item){
@@ -103,16 +151,18 @@ async function copyItem(item){
 function redraw(){
  if(!panel)return;
  enabledControl.checked=state.enabled;
- count.textContent=String(state.items.length);
+ count.textContent=String(total);
+ if(!panel.open)return;
  list.replaceChildren();
- const filtered=search(state.items,searchBox.value);
+ const filtered=search(state.items,searchBox.value,languageLabel);
+ more.hidden=filtered.length<=visible;
  if(!filtered.length){
   list.append(create("p","history-empty",state.items.length
    ?"No matching translations. / No hay traducciones que coincidan."
    :"No saved translations yet. / Todavía no hay traducciones guardadas."));
   return;
  }
- for(const item of filtered){
+ for(const item of filtered.slice(0,visible)){
   const article=create("article","history-entry");
   const top=create("div","history-entry-top");
   top.append(create("span","history-route",languageLabel(item.sourceLanguage)+" → "+languageLabel(item.targetLanguage)));
@@ -130,7 +180,9 @@ function redraw(){
 function bind(options={}){
  if(bound||!$("#shared-translation-workspace"))return;
  bound=true;
- state=read();
+ state=readLegacy();
+ total=state.items.length;
+ archive=openArchive();
  getCurrent=options.getCurrent||(()=>null);
  restore=options.restore||(()=>{});
  languageLabel=options.languageLabel||languageLabel;
@@ -141,7 +193,7 @@ function bind(options={}){
  count=create("span","history-count","0");heading.append(count);
  const body=create("div","history-body");
  const caption=create("p","history-privacy",
-  "Up to 30 recent everyday translations are saved only in this browser on this device, not synced. Research papers, music and audio are excluded. / Hasta 30 traducciones cotidianas solo en este navegador, sin sincronización. No se guardan artículos académicos, música ni audio.");
+  "Search all translations saved in this browser, including retained entries from earlier versions. History stays on this device. / Busca todas las traducciones guardadas en este navegador. El historial se conserva en este dispositivo.");
  const controls=create("div","history-controls");
  const switchLabel=create("label","history-toggle");
  enabledControl=document.createElement("input");enabledControl.type="checkbox";
@@ -157,23 +209,24 @@ function bind(options={}){
  const searchLabel=create("label","history-search-label","Search / Buscar");
  searchBox=document.createElement("input");searchBox.id="history-search";
  searchBox.type="search";searchBox.autocomplete="off";
- searchBox.placeholder="Words in either language / Palabras en ambos idiomas";
+ searchBox.placeholder="Words or date (YYYY-MM-DD) / Palabras o fecha (AAAA-MM-DD)";
  searchBox.setAttribute("aria-label","Search saved translations / Buscar traducciones guardadas");
  searchLabel.append(searchBox);
  status=create("p","history-status");status.id="history-status";status.setAttribute("role","status");
  list=create("div","history-list");list.id="history-results";
- body.append(caption,controls,searchLabel,status,list);
+ more=button("Show more / Mostrar más");more.id="history-show-more";
+ body.append(caption,controls,searchLabel,status,list,more);
  panel.append(heading,body);
  $("#shared-translation-workspace").after(panel);
- searchBox.addEventListener("input",redraw);
- enabledControl.addEventListener("change",()=>{
-  state.enabled=enabledControl.checked;
-  if(!state.enabled){clearTimeout(saveTimer);queued=null;}
-  commit();signal(state.enabled
-   ?"Automatic local saving enabled. / Guardado automático activado."
-   :"Automatic saving disabled. Existing entries remain. / Guardado automático desactivado; se conservan las entradas.");
+ searchBox.addEventListener("input",()=>{visible=PAGE_SIZE;redraw();});
+ more.addEventListener("click",()=>{visible+=PAGE_SIZE;redraw();});
+ enabledControl.addEventListener("change",async()=>{
+  const enabled=enabledControl.checked;
+  if(await commit((_,settings)=>{settings.put(enabled,"autoSave");}))
+   signal(enabled ? "Automatic local saving enabled. / Guardado automático activado."
+    : "Automatic saving disabled. Existing entries remain. / Guardado automático desactivado; se conservan las entradas.");
  });
- body.addEventListener("click",event=>{
+ body.addEventListener("click",async event=>{
   const target=event.target.closest("[data-history-action]");
   if(!target)return;
   const action=target.dataset.historyAction;
@@ -184,29 +237,29 @@ function bind(options={}){
   }
   if(action==="cancel"){confirm.hidden=true;cancel.hidden=true;clear.hidden=false;signal("");return;}
   if(action==="confirm"){
-   clearTimeout(saveTimer);queued=null;state.items=[];
-   if(commit()){redraw();signal("History cleared. / Historial borrado.");}
+   if(await commit(entries=>{entries.clear();}))signal("History cleared. / Historial borrado.");
    confirm.hidden=true;cancel.hidden=true;clear.hidden=false;return;
   }
   const item=state.items.find(row=>row.id===target.dataset.historyId);
   if(!item)return;
   if(action==="delete"){
-   state.items=state.items.filter(row=>row.id!==item.id);
-   if(commit()){redraw();signal("Entry deleted. / Entrada borrada.");}
+   if(await commit(entries=>{entries.delete(item.id);}))signal("Entry deleted. / Entrada borrada.");
   }else if(action==="copy")void copyItem(item);
   else if(action==="open"){
-   clearTimeout(saveTimer);queued=null;
    restore(item);
    panel.open=false;
    signal("Saved translation restored without a network request. / Traducción recuperada sin conexión.");
   }
  });
- window.addEventListener("storage",event=>{
-  if(event.key===KEY){state=read();redraw();}
- });
+ if(typeof BroadcastChannel==="function"){
+  channel=new BroadcastChannel(DATABASE);
+  channel.onmessage=()=>{void refresh().catch(storageError);};
+ }
+ panel.addEventListener("toggle",()=>{if(panel.open)void refresh().catch(storageError);});
  redraw();
+ void refresh().catch(storageError);
 }
-const api={read,write,add,search,bind,queue,get count(){return state.items.length;}};
+const api={search,bind,queue,get count(){return total;}};
 if(typeof module!=="undefined"&&module.exports)module.exports=api;
 root.HablaTranslationHistory=api;
 })(typeof window==="object"?window:globalThis);
