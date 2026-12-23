@@ -30,3 +30,26 @@ Do not change a user's signed local checkout without checking for local modifica
 ## Evidence boundaries
 
 The player uses YouTube's official embedded-video URL, not an undocumented stream URL. Embedding permission, caption availability, and playback behavior are decided by YouTube. Language/artist/region classification and translations are **not** inferred from the shared URL. Habla's existing pre-authored companion captions for the BYE BYE example are separate from this general-purpose player and must not be presented as accurate captions for an unrelated shared video.
+
+## Error 153 regression and external fallback
+
+YouTube requires an embedding context (HTTP Referer or equivalent client
+identification). The hosted Habla page retains a strict-origin-when-cross-origin
+referrer policy; the native WebView must not open iframe requests in Safari.
+The raw /embed/ URL is not an external viewing link. When an explicit link from
+Habla's main document opens externally, the native shell converts a valid
+YouTube embed URL to the normal HTTPS watch page, preserving a valid start
+time. Existing ordinary links are unchanged. Script and iframe navigation
+cannot force an external app launch.
+
+Reference: https://developers.google.com/youtube/terms/required-minimum-functionality#embedded-player-api-client-identity
+
+Regression on the actual signed iPhone build:
+1. Open Music, tap Play on each featured video and a pasted YouTube share URL.
+   Verify the player stays in Habla and does not open standalone
+   youtube-nocookie.com. Repeat at a timestamp.
+2. If the video cannot embed, use Habla's Open on YouTube link. Confirm it
+   opens the same video at the same timestamp via a regular watch URL.
+3. Test the same flow from Safari, then check translation and bottom tabs.
+4. YouTube decides embedding permission/availability. Do not attempt to
+   circumvent restrictions. No new API key, download or media capture is used.

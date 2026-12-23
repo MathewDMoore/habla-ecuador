@@ -20,7 +20,7 @@
     if (host === "youtu.be") {
       id = url.pathname.split("/")[1] || "";
     } else if (["youtube.com", "www.youtube.com", "m.youtube.com",
-                "music.youtube.com", "www.youtube-nocookie.com"].includes(host)) {
+                "music.youtube.com", "youtube-nocookie.com", "www.youtube-nocookie.com"].includes(host)) {
       const parts = url.pathname.split("/").filter(Boolean);
       if (parts[0] === "watch") id = url.searchParams.get("v") || "";
       else if (["shorts", "live", "embed", "v"].includes(parts[0])) id = parts[1] || "";
@@ -48,13 +48,14 @@
     embed.searchParams.set("cc_load_policy", "1");
     embed.searchParams.set("origin", location.origin);
     if (parsed.seconds) embed.searchParams.set("start", String(parsed.seconds));
+    frame.referrerPolicy = "strict-origin-when-cross-origin";
     frame.src = embed.href; // Never construct a player URL from an unvalidated host.
     frame.title = "YouTube video shared with Habla Ecuador";
     original.href = "https://www.youtube.com/watch?v=" + parsed.id +
       (parsed.seconds ? "&t=" + parsed.seconds + "s" : "");
     holder.hidden = false;
     status.removeAttribute("data-state");
-    status.textContent = "Player ready. Tap Play. Some creators disable embedding; use Open on YouTube if needed.";
+    status.textContent = "Tap Play. If YouTube blocks playback (including Error 153), use Open on YouTube. / Si YouTube bloquea la reproducción, abre el video en YouTube.";
     return true;
   }
 

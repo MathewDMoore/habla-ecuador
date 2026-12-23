@@ -71,3 +71,27 @@ test("loads a received iPhone share URL without autoplay", () => {
   assert.equal(src.searchParams.has("autoplay"), false);
   assert.equal(elements.get("habla-youtube-original").href, "https://www.youtube.com/watch?v=zucN-uBedlg");
 });
+
+test("accepts privacy-enhanced embed links but uses a regular watch URL as the fallback", () => {
+  for (const host of ["www.youtube-nocookie.com", "youtube-nocookie.com", "www.youtube.com"]) {
+    const link = "https://" + host + "/embed/zucN-uBedlg?start=29";
+    const { elements } = harness("?video=" + encodeURIComponent(link));
+    const frame = elements.get("habla-youtube-iframe");
+    const watch = new URL(elements.get("habla-youtube-original").href);
+    assert.equal(frame.referrerPolicy, "strict-origin-when-cross-origin");
+    assert.equal(new URL(frame.src).searchParams.get("origin"), "https://mathewdmoore.github.io");
+    assert.equal(watch.host, "www.youtube.com");
+    assert.equal(watch.pathname, "/watch");
+    assert.equal(watch.searchParams.get("v"), "zucN-uBedlg");
+    assert.equal(watch.searchParams.get("t"), "29s");
+    assert.match(elements.get("habla-youtube-status").textContent, /Error 153/);
+  }
+});
+
+test("embedded players preserve identity and do not expose raw embed URLs as external links", () => {
+  const html = fs.readFileSync(path.join(__dirname, "..", "index.html"), "utf8");
+  const players = html.match(/<iframe\b[^>]*\bid="(?:habla-bbc-video|habla-bolivia-video|habla-youtube-iframe|ve-youtube-frame)"[^>]*>/gs);
+  assert.equal(players.length, 4);
+  for (const frame of players) assert.match(frame, /referrerpolicy="strict-origin-when-cross-origin"/);
+  assert.doesNotMatch(html, /<a\b[^>]*href="https:\/\/(?:www\.)?youtube(?:-nocookie)?\.com\/embed\//i);
+});

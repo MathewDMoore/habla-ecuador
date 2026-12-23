@@ -33,6 +33,43 @@ private enum NativeImageOCR {
 }
 // END NATIVE IMAGE OCR
 
+// BEGIN NATIVE YOUTUBE EXTERNAL LINKS
+// A raw embed URL opened as a standalone Safari page has no embedding context
+// and can fail with YouTube Error 153. Only normalize an explicit external
+// navigation; never apply this to requests made by an inline player.
+private enum NativeYouTubeExternalLink {
+    static func destination(for url: URL) -> URL? {
+        guard let parts = URLComponents(url: url, resolvingAgainstBaseURL: false),
+              let host = parts.host?.lowercased(),
+              ["youtube.com", "www.youtube.com", "m.youtube.com", "music.youtube.com",
+               "youtube-nocookie.com", "www.youtube-nocookie.com"].contains(host) else { return url }
+        let path = parts.path.split(separator: "/")
+        let isPrivacyHost = host == "youtube-nocookie.com" || host == "www.youtube-nocookie.com"
+        guard let route = path.first, route == "embed" || route == "v" else {
+            // The privacy host is intended for embedding, not standalone viewing.
+            return isPrivacyHost ? nil : url
+        }
+        guard parts.scheme?.lowercased() == "https",
+              parts.user == nil, parts.password == nil, parts.port == nil || parts.port == 443,
+              path.count == 2,
+              String(path[1]).range(of: #"^[A-Za-z0-9_-]{11}$"#, options: .regularExpression) != nil else { return nil }
+        var watch = URLComponents()
+        watch.scheme = "https"
+        watch.host = "www.youtube.com"
+        watch.path = "/watch"
+        watch.queryItems = [URLQueryItem(name: "v", value: String(path[1]))]
+        let time = parts.queryItems?.first(where: { $0.name == "start" })?.value
+            ?? parts.queryItems?.first(where: { $0.name == "t" })?.value
+        if let time,
+           time.range(of: #"^(?:[0-9]+|(?:[0-9]+h)?(?:[0-9]+m)?(?:[0-9]+s)?)$"#, options: .regularExpression) != nil,
+           !time.isEmpty {
+            watch.queryItems?.append(URLQueryItem(name: "t", value: time))
+        }
+        return watch.url
+    }
+}
+// END NATIVE YOUTUBE EXTERNAL LINKS
+
 // A fresh id ensures a second tap on the SAME widget destination is handled.
 struct WidgetLaunchRequest {
     let id = UUID()
@@ -67,7 +104,7 @@ struct HablaEcuadorApp: App {
               !links.isEmpty else { return }
         let allowedHosts: Set<String> = [
             "youtube.com", "www.youtube.com", "m.youtube.com",
-            "music.youtube.com", "youtu.be", "www.youtube-nocookie.com"
+            "music.youtube.com", "youtu.be", "youtube-nocookie.com", "www.youtube-nocookie.com"
         ]
         for (index, raw) in links.enumerated() {
             guard let video = URL(string: raw), video.scheme == "https",
@@ -380,7 +417,7 @@ final class TranslatorController: UIViewController, WKNavigationDelegate, WKUIDe
     private func isAllowedVideoFrame(_ url: URL) -> Bool {
         guard url.scheme?.lowercased() == "https" else { return false }
         switch url.host?.lowercased() {
-        case "www.youtube.com", "www.youtube-nocookie.com", "youtube.com":
+        case "www.youtube.com", "www.youtube-nocookie.com", "youtube-nocookie.com", "youtube.com":
             return true
         default:
             return false
@@ -413,16 +450,22 @@ final class TranslatorController: UIViewController, WKNavigationDelegate, WKUIDe
         decisionHandler(.cancel)
         if navigationAction.sourceFrame.isMainFrame,
            navigationAction.navigationType == .linkActivated,
-           ["https", "http", "mailto"].contains(url.scheme?.lowercased() ?? "") {
-            UIApplication.shared.open(url)
+           ["https", "http", "mailto"].contains(url.scheme?.lowercased() ?? ""),
+           let destination = NativeYouTubeExternalLink.destination(for: url) {
+            UIApplication.shared.open(destination)
         }
     }
 
     func webView(_ webView: WKWebView, createWebViewWith configuration: WKWebViewConfiguration,
                  for navigationAction: WKNavigationAction, windowFeatures: WKWindowFeatures) -> WKWebView? {
-        if navigationAction.targetFrame == nil, let url = navigationAction.request.url,
-           url.scheme == "https", url.host == site.host, url.path.hasPrefix("/habla-ecuador/") {
+        guard navigationAction.targetFrame == nil, let url = navigationAction.request.url else { return nil }
+        if isTrustedAppPage(url) {
             webView.load(navigationAction.request)
+        } else if navigationAction.sourceFrame.isMainFrame,
+                  navigationAction.navigationType == .linkActivated,
+                  ["https", "http", "mailto"].contains(url.scheme?.lowercased() ?? ""),
+                  let destination = NativeYouTubeExternalLink.destination(for: url) {
+            UIApplication.shared.open(destination)
         }
         return nil
     }

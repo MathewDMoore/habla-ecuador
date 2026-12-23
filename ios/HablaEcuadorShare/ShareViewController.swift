@@ -95,7 +95,7 @@ final class HablaShareViewController: UIViewController {
             if host == "youtu.be" {
                 id = parts.first
             } else if ["youtube.com", "www.youtube.com", "m.youtube.com",
-                       "music.youtube.com", "www.youtube-nocookie.com"].contains(host) {
+                       "music.youtube.com", "youtube-nocookie.com", "www.youtube-nocookie.com"].contains(host) {
                 if parts.first == "watch" {
                     id = URLComponents(url: url, resolvingAgainstBaseURL: false)?
                         .queryItems?.first(where: { $0.name == "v" })?.value
