@@ -9,6 +9,7 @@ on:
       - 'tests/run-native-transcript-state.py'
       - 'tests/native-audio-stats.swift'
       - 'tests/native-camera-translation.test.cjs'
+      - 'tests/run-native-youtube-links.py'
       - 'tests/youtube-share-player.test.cjs'
       - 'tests/run-native-audio-stats.py'
       - '.github/workflows/ios-microphone-prototype.yml'
@@ -19,6 +20,7 @@ on:
       - 'tests/run-native-transcript-state.py'
       - 'tests/native-audio-stats.swift'
       - 'tests/native-camera-translation.test.cjs'
+      - 'tests/run-native-youtube-links.py'
       - 'tests/run-native-audio-stats.py'
       - '.github/workflows/ios-microphone-prototype.yml'
 
@@ -50,6 +52,8 @@ jobs:
         run: node --test tests/native-camera-translation.test.cjs
       - name: Verify YouTube player accepts only validated video URLs
         run: node --test tests/youtube-share-player.test.cjs
+      - name: Verify native YouTube external links (Error 153)
+        run: python3 tests/run-native-youtube-links.py
       - name: Compile without signing or installing
         run: >-
           xcodebuild -project ios/HablaEcuador.xcodeproj

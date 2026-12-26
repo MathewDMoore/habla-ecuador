@@ -1679,3 +1679,21 @@ body.ve-theater-open {overflow:hidden !important;}
 .selected-passage-tools .speech-action-status { flex-basis:100%; margin:0; }
 dialog .selected-passage-tools:not([hidden]) { position:sticky; bottom:0; }
 @media print { .selected-passage-tools { display:none !important; } }
+
+/* Grow the everyday composers with typed, pasted or dictated text. A bounded
+   height keeps controls and the translation reachable on small phone screens.
+   Modern WebKit supports content sizing; older engines retain manual resizing. */
+@supports (field-sizing: content) {
+  body #shared-translation-workspace #translator-input,
+  body #native-translation-workspace #translator-input,
+  #conversation-text,
+  #face-edit-original {
+    field-sizing: content;
+    box-sizing: border-box;
+    width: 100%;
+    height: auto;
+    max-height: clamp(160px, 50svh, 420px);
+    overflow-y: auto;
+  }
+  #conversation-text, #face-edit-original { min-height: 84px; }
+}
