@@ -203,7 +203,384 @@ const spanish=[
    {prompt:'_____ la manzana en rodajas. (I cut it into slices.)',answer:'Corto',options:['Pelo','Corto','Saco','Agrego'],note:'Cortar en rodajas means to slice. / En rodajas indica la forma de los cortes.'},
    {prompt:'_____ los champiñones. (I chop them into small bits.)',answer:'Pico',options:['Agrego','Saco','Pico','Pelo'],note:'Picar is to chop into small pieces. / Picar es cortar en pedacitos.'}
   ]
- }
+ },
+{
+  "id": "time-context",
+  "title": "Tiempo · hora · vez",
+  "explanation": "Choose by meaning. |Tiempo| is available time or duration; |hora| gives a clock time or scheduled moment; |vez| counts an occurrence. |Es hora de| introduces an action whose time has arrived. Shared Spanish; no country-exclusive claim.",
+  "examples": [
+    [
+      "Tengo tiempo mañana.",
+      "I have time tomorrow."
+    ],
+    [
+      "¿A qué hora empieza la clase?",
+      "What time does the class start?"
+    ],
+    [
+      "Es hora de levantarse.",
+      "It's time to get up."
+    ],
+    [
+      "¿Cuántas veces llamaste?",
+      "How many times did you call?"
+    ]
+  ],
+  "situations": [
+    {
+      "scene": "Tienes tiempo libre mañana. Díselo a una amistad. / You have free time tomorrow. Tell a friend.",
+      "phrase": "Tengo tiempo mañana.",
+      "meaning": "I have time tomorrow."
+    },
+    {
+      "scene": "Pregunta a qué hora empieza la clase. / Ask when class starts.",
+      "phrase": "¿A qué hora empieza la clase?",
+      "meaning": "What time does the class start?"
+    },
+    {
+      "scene": "Sonó la alarma. Di que ya toca levantarse. / The alarm went off. Say it is time to get up.",
+      "phrase": "Es hora de levantarse.",
+      "meaning": "It's time to get up."
+    },
+    {
+      "scene": "Pregunta cuántas llamadas hizo alguien en una ocasión. / Ask how often someone called on one occasion.",
+      "phrase": "¿Cuántas veces llamaste?",
+      "meaning": "How many times did you call?"
+    }
+  ],
+  "checks": [
+    {
+      "prompt": "Tengo _____ mañana. (Free time.)",
+      "answer": "tiempo",
+      "options": [
+        "tiempo",
+        "hora",
+        "veces"
+      ],
+      "note": "Available time / Tiempo disponible."
+    },
+    {
+      "prompt": "¿A qué _____ empieza la clase?",
+      "answer": "hora",
+      "options": [
+        "tiempo",
+        "hora",
+        "veces"
+      ],
+      "note": "Clock time / Hora del reloj."
+    },
+    {
+      "prompt": "Es _____ de levantarse.",
+      "answer": "hora",
+      "options": [
+        "tiempo",
+        "hora",
+        "veces"
+      ],
+      "note": "Time for an action / Momento de actuar."
+    },
+    {
+      "prompt": "¿Cuántas _____ llamaste?",
+      "answer": "veces",
+      "options": [
+        "tiempo",
+        "hora",
+        "veces"
+      ],
+      "note": "Count occurrences / Contar ocasiones."
+    }
+  ],
+  "sources": [
+    {
+      "label": "RAE / ASALE · 1",
+      "url": "https://temporalweb.asale.org/diccionario-estudiante/tiempo"
+    },
+    {
+      "label": "RAE / ASALE · 2",
+      "url": "https://temporalweb.asale.org/dpd/hora"
+    },
+    {
+      "label": "RAE / ASALE · 3",
+      "url": "https://temporalweb.asale.org/dpd/vez"
+    }
+  ]
+},
+{
+  "id": "who-prepositions",
+  "title": "¿De quién? · ¿Con quién? · ¿Para quién? · ¿Por quién?",
+  "explanation": "Use |de quién| for possession or source, |con quién| for company, |para quién| for the intended recipient, and |por quién| for a cause or passive agent. English “for whom” can be ambiguous. Ask for context instead of guessing. Interrogative |quién| and |quiénes| take an accent.",
+  "examples": [
+    [
+      "¿De quién son estas llaves?",
+      "Whose keys are these?"
+    ],
+    [
+      "¿Con quién vas a almorzar?",
+      "Who are you having lunch with?"
+    ],
+    [
+      "¿Para quién es este mensaje?",
+      "Who is this message for?"
+    ],
+    [
+      "¿Por quién fue escrito?",
+      "Who was it written by?"
+    ]
+  ],
+  "situations": [
+    {
+      "scene": "Averigua de quién son unas llaves. / Find the owner of some keys.",
+      "phrase": "¿De quién son estas llaves?",
+      "meaning": "Whose keys are these?"
+    },
+    {
+      "scene": "Pregunta quién acompañará a tu amistad al almuerzo. / Ask who will accompany your friend at lunch.",
+      "phrase": "¿Con quién vas a almorzar?",
+      "meaning": "Who are you having lunch with?"
+    },
+    {
+      "scene": "Pregunta quién debe recibir un mensaje. / Ask who should receive a message.",
+      "phrase": "¿Para quién es este mensaje?",
+      "meaning": "Who is this message for?"
+    },
+    {
+      "scene": "Pregunta por el autor de un texto (usa la pasiva). / Ask who wrote a text (use a passive question).",
+      "phrase": "¿Por quién fue escrito?",
+      "meaning": "Who was it written by?"
+    }
+  ],
+  "checks": [
+    {
+      "prompt": "¿_____ son estas llaves?",
+      "answer": "De quién",
+      "options": [
+        "De quién",
+        "Con quién",
+        "Para quién",
+        "Por quién"
+      ],
+      "note": "Possession / Posesión."
+    },
+    {
+      "prompt": "¿_____ vas a almorzar?",
+      "answer": "Con quién",
+      "options": [
+        "De quién",
+        "Con quién",
+        "Para quién",
+        "Por quién"
+      ],
+      "note": "Company / Compañía."
+    },
+    {
+      "prompt": "¿_____ es este mensaje?",
+      "answer": "Para quién",
+      "options": [
+        "De quién",
+        "Con quién",
+        "Para quién",
+        "Por quién"
+      ],
+      "note": "Intended recipient / Destinatario."
+    },
+    {
+      "prompt": "¿_____ fue escrito?",
+      "answer": "Por quién",
+      "options": [
+        "De quién",
+        "Con quién",
+        "Para quién",
+        "Por quién"
+      ],
+      "note": "Passive agent / Agente de la pasiva."
+    }
+  ],
+  "sources": [
+    {
+      "label": "RAE / ASALE · 1",
+      "url": "https://temporalweb.asale.org/dpd/qui%C3%A9n"
+    },
+    {
+      "label": "RAE / ASALE · 2",
+      "url": "https://temporalweb.asale.org/diccionario-estudiante/por"
+    },
+    {
+      "label": "RAE / ASALE · 3",
+      "url": "https://temporalweb.asale.org/diccionario-estudiante/para"
+    }
+  ]
+},
+{
+  "id": "ir-irse",
+  "title": "Ir · irse: destino y salida",
+  "explanation": "|Ir| focuses on movement; |irse| often emphasizes starting to leave. A destination is also possible with |irse|. Compare |voy, vas, va, vamos, van| with |me voy, te vas, se va, nos vamos, se van|. Past: |fui, fuiste, fue, fuimos, fueron| and |me fui, te fuiste, se fue, nos fuimos, se fueron|. These forms support Ecuador-first practice; other address systems exist.",
+  "examples": [
+    [
+      "Voy a la biblioteca.",
+      "I'm going to the library."
+    ],
+    [
+      "Ya me voy de la biblioteca.",
+      "I'm leaving the library now."
+    ],
+    [
+      "Nos vamos a Quito.",
+      "We're leaving for Quito."
+    ],
+    [
+      "Se fueron ayer.",
+      "They left yesterday."
+    ]
+  ],
+  "situations": [
+    {
+      "scene": "Dile a una amistad adónde vas. / Tell a friend where you are going.",
+      "phrase": "Voy a la biblioteca.",
+      "meaning": "I'm going to the library."
+    },
+    {
+      "scene": "Estás a punto de salir de la biblioteca. Avísale a alguien. / You are about to leave the library. Tell someone.",
+      "phrase": "Ya me voy de la biblioteca.",
+      "meaning": "I'm leaving the library now."
+    },
+    {
+      "scene": "Tú y una amistad salen hacia Quito. / You and a friend are departing for Quito.",
+      "phrase": "Nos vamos a Quito.",
+      "meaning": "We're leaving for Quito."
+    },
+    {
+      "scene": "Explica que unas personas se fueron ayer. / Explain that some people departed yesterday.",
+      "phrase": "Se fueron ayer.",
+      "meaning": "They left yesterday."
+    }
+  ],
+  "checks": [
+    {
+      "prompt": "_____ a la biblioteca. (Going.)",
+      "answer": "Voy",
+      "options": [
+        "Voy",
+        "Me voy",
+        "Nos vamos",
+        "Se fueron"
+      ],
+      "note": "Destination / Destino."
+    },
+    {
+      "prompt": "_____ de la biblioteca ahora.",
+      "answer": "Me voy",
+      "options": [
+        "Voy",
+        "Me voy",
+        "Nos vamos",
+        "Se fueron"
+      ],
+      "note": "Departure / Salida."
+    },
+    {
+      "prompt": "_____ a Quito. (Departing together.)",
+      "answer": "Nos vamos",
+      "options": [
+        "Voy",
+        "Me voy",
+        "Nos vamos",
+        "Se fueron"
+      ],
+      "note": "Irse can name a destination / Irse admite destino."
+    },
+    {
+      "prompt": "_____ ayer. (They left.)",
+      "answer": "Se fueron",
+      "options": [
+        "Voy",
+        "Me voy",
+        "Nos vamos",
+        "Se fueron"
+      ],
+      "note": "Past departure / Salida pasada."
+    }
+  ],
+  "sources": [
+    {
+      "label": "RAE / ASALE · 1",
+      "url": "https://temporalweb.asale.org/diccionario-estudiante/ir"
+    }
+  ]
+},
+{
+  "id": "future-when",
+  "title": "Cuando… · antes y después",
+  "explanation": "When an event has yet to occur, the temporal clause with |cuando| normally uses the subjunctive: |cuando termine|. A completed event can use the indicative: |cuando terminó|. Compare the intended time, not just the English verb.",
+  "examples": [
+    [
+      "Cuando termine la reunión, te llamaré.",
+      "When the meeting ends, I'll call you."
+    ],
+    [
+      "Cuando terminó la reunión, te llamé.",
+      "When the meeting ended, I called you."
+    ],
+    [
+      "Cuando llegues, avísame.",
+      "Let me know when you arrive."
+    ]
+  ],
+  "situations": [
+    {
+      "scene": "Promete llamar cuando termine una reunión. / Promise to call when a meeting ends.",
+      "phrase": "Cuando termine la reunión, te llamaré.",
+      "meaning": "When the meeting ends, I'll call you."
+    },
+    {
+      "scene": "Describe una llamada que hiciste tras una reunión ayer. / Describe a call you made after a meeting yesterday.",
+      "phrase": "Cuando terminó la reunión, te llamé.",
+      "meaning": "When the meeting ended, I called you."
+    },
+    {
+      "scene": "Pide un mensaje cuando llegue una amistad. / Ask for a message after a friend's future arrival.",
+      "phrase": "Cuando llegues, avísame.",
+      "meaning": "Let me know when you arrive."
+    }
+  ],
+  "checks": [
+    {
+      "prompt": "Cuando _____ la reunión, te llamaré.",
+      "answer": "termine",
+      "options": [
+        "termine",
+        "terminó",
+        "llegues"
+      ],
+      "note": "Future temporal clause / Subordinada temporal futura."
+    },
+    {
+      "prompt": "Cuando _____ la reunión, te llamé.",
+      "answer": "terminó",
+      "options": [
+        "termine",
+        "terminó",
+        "llegues"
+      ],
+      "note": "Completed past / Pasado terminado."
+    },
+    {
+      "prompt": "Cuando _____, avísame.",
+      "answer": "llegues",
+      "options": [
+        "termine",
+        "terminó",
+        "llegues"
+      ],
+      "note": "Future arrival / Llegada futura."
+    }
+  ],
+  "sources": [
+    {
+      "label": "RAE / ASALE · 1",
+      "url": "https://apps2.rae.es/BRAE_DB_PDF/TOMO_LXII/CCXXVI/Eberenz_289_385.pdf"
+    }
+  ]
+}
 ];
 const english=[
 {
@@ -282,7 +659,388 @@ const english=[
  {id:'future',title:'Planes: going to · will',
   explanation:'Para comunicar un plan, practica |I am going to| y un verbo. |Will| también sirve para hablar del futuro, por ejemplo al tomar una decisión en ese momento. Estas formas tienen más usos. Practica el contexto además de la estructura.',
   examples:[["I'm going to eat.",'Voy a comer.'],["I'm going to drink some water.",'Voy a beber agua.'],["I'll have tea, please.",'Tomaré té, por favor.']],
-  situations:[{scene:'Ya tienes un plan para comer pronto. Cuenta qué vas a hacer.',phrase:"I'm going to eat.",meaning:'Voy a comer.'},{scene:'Tienes tu botella lista. Di que vas a beber agua.',phrase:"I'm going to drink some water.",meaning:'Voy a beber agua.'},{scene:'Te ofrecen café o té. Decides pedir té en ese momento.',phrase:"I'll have tea, please.",meaning:'Tomaré té, por favor.'}]}
+  situations:[{scene:'Ya tienes un plan para comer pronto. Cuenta qué vas a hacer.',phrase:"I'm going to eat.",meaning:'Voy a comer.'},{scene:'Tienes tu botella lista. Di que vas a beber agua.',phrase:"I'm going to drink some water.",meaning:'Voy a beber agua.'},{scene:'Te ofrecen café o té. Decides pedir té en ese momento.',phrase:"I'll have tea, please.",meaning:'Tomaré té, por favor.'}]},
+{
+  "id": "time-context",
+  "title": "Time · hour · times",
+  "explanation": "En inglés, |time| puede expresar duración, una hora del reloj o una ocasión. |Hour| es una unidad de sesenta minutos; |times| cuenta repeticiones. Pregunta |What time…?| por la hora. No traduzcas cada palabra por separado.",
+  "examples": [
+    [
+      "I have time tomorrow.",
+      "Tengo tiempo mañana."
+    ],
+    [
+      "What time does the class start?",
+      "¿A qué hora empieza la clase?"
+    ],
+    [
+      "It's time to get up.",
+      "Es hora de levantarse."
+    ],
+    [
+      "How many times did you call?",
+      "¿Cuántas veces llamaste?"
+    ]
+  ],
+  "situations": [
+    {
+      "scene": "Tienes tiempo libre mañana. Díselo a una amistad. / You have free time tomorrow. Tell a friend.",
+      "phrase": "I have time tomorrow.",
+      "meaning": "Tengo tiempo mañana."
+    },
+    {
+      "scene": "Pregunta a qué hora empieza la clase. / Ask when class starts.",
+      "phrase": "What time does the class start?",
+      "meaning": "¿A qué hora empieza la clase?"
+    },
+    {
+      "scene": "Sonó la alarma. Di que ya toca levantarse. / The alarm went off. Say it is time to get up.",
+      "phrase": "It's time to get up.",
+      "meaning": "Es hora de levantarse."
+    },
+    {
+      "scene": "Pregunta cuántas llamadas hizo alguien en una ocasión. / Ask how often someone called on one occasion.",
+      "phrase": "How many times did you call?",
+      "meaning": "¿Cuántas veces llamaste?"
+    }
+  ],
+  "checks": [
+    {
+      "prompt": "I have _____ tomorrow.",
+      "answer": "time",
+      "options": [
+        "time",
+        "hour",
+        "times",
+        "What time"
+      ],
+      "note": "Available time / Tiempo disponible."
+    },
+    {
+      "prompt": "_____ does the class start?",
+      "answer": "What time",
+      "options": [
+        "time",
+        "hour",
+        "times",
+        "What time"
+      ],
+      "note": "Clock time / Hora del reloj."
+    },
+    {
+      "prompt": "It's _____ to get up.",
+      "answer": "time",
+      "options": [
+        "time",
+        "hour",
+        "times",
+        "What time"
+      ],
+      "note": "Time for an action / Momento de actuar."
+    },
+    {
+      "prompt": "How many _____ did you call?",
+      "answer": "times",
+      "options": [
+        "time",
+        "hour",
+        "times",
+        "What time"
+      ],
+      "note": "Count occurrences / Contar ocasiones."
+    }
+  ],
+  "sources": [
+    {
+      "label": "RAE / ASALE · 1",
+      "url": "https://temporalweb.asale.org/diccionario-estudiante/tiempo"
+    },
+    {
+      "label": "RAE / ASALE · 2",
+      "url": "https://temporalweb.asale.org/dpd/hora"
+    },
+    {
+      "label": "RAE / ASALE · 3",
+      "url": "https://temporalweb.asale.org/dpd/vez"
+    }
+  ]
+},
+{
+  "id": "who-prepositions",
+  "title": "Whose · who with · who for · who by",
+  "explanation": "|Whose| pregunta por posesión; en conversación son naturales preguntas como |Who are you having lunch with?|; |With whom…?| tiene un registro más formal. |Who is this for?| pregunta por destinatario. |Who wrote it?| es una alternativa activa a una pregunta pasiva por el autor.",
+  "examples": [
+    [
+      "Whose keys are these?",
+      "¿De quién son estas llaves?"
+    ],
+    [
+      "Who are you having lunch with?",
+      "¿Con quién vas a almorzar?"
+    ],
+    [
+      "Who is this message for?",
+      "¿Para quién es este mensaje?"
+    ],
+    [
+      "Who was it written by?",
+      "¿Por quién fue escrito?"
+    ]
+  ],
+  "situations": [
+    {
+      "scene": "Averigua de quién son unas llaves. / Find the owner of some keys.",
+      "phrase": "Whose keys are these?",
+      "meaning": "¿De quién son estas llaves?"
+    },
+    {
+      "scene": "Pregunta quién acompañará a tu amistad al almuerzo. / Ask who will accompany your friend at lunch.",
+      "phrase": "Who are you having lunch with?",
+      "meaning": "¿Con quién vas a almorzar?"
+    },
+    {
+      "scene": "Pregunta quién debe recibir un mensaje. / Ask who should receive a message.",
+      "phrase": "Who is this message for?",
+      "meaning": "¿Para quién es este mensaje?"
+    },
+    {
+      "scene": "Pregunta por el autor de un texto (usa la pasiva). / Ask who wrote a text (use a passive question).",
+      "phrase": "Who was it written by?",
+      "meaning": "¿Por quién fue escrito?"
+    }
+  ],
+  "checks": [
+    {
+      "prompt": "_____ keys are these?",
+      "answer": "Whose",
+      "options": [
+        "Whose",
+        "with",
+        "for",
+        "by"
+      ],
+      "note": "Possession / Posesión."
+    },
+    {
+      "prompt": "Who are you having lunch _____?",
+      "answer": "with",
+      "options": [
+        "Whose",
+        "with",
+        "for",
+        "by"
+      ],
+      "note": "Company / Compañía."
+    },
+    {
+      "prompt": "Who is this message _____? (Intended recipient.)",
+      "answer": "for",
+      "options": [
+        "Whose",
+        "with",
+        "for",
+        "by"
+      ],
+      "note": "Intended recipient / Destinatario."
+    },
+    {
+      "prompt": "Who was it written _____?",
+      "answer": "by",
+      "options": [
+        "Whose",
+        "with",
+        "for",
+        "by"
+      ],
+      "note": "Passive agent / Agente de la pasiva."
+    }
+  ],
+  "sources": [
+    {
+      "label": "RAE / ASALE · 1",
+      "url": "https://temporalweb.asale.org/dpd/qui%C3%A9n"
+    },
+    {
+      "label": "RAE / ASALE · 2",
+      "url": "https://temporalweb.asale.org/diccionario-estudiante/por"
+    },
+    {
+      "label": "RAE / ASALE · 3",
+      "url": "https://temporalweb.asale.org/diccionario-estudiante/para"
+    }
+  ]
+},
+{
+  "id": "ir-irse",
+  "title": "Go · leave · head to",
+  "explanation": "|Go| expresa movimiento; |leave| destaca la salida. |Head to| indica hacia dónde vas; se usa también |leave for| al salir hacia un destino. |Left| es el pasado de leave. Distingue |go to| de |leave for| según el contexto.",
+  "examples": [
+    [
+      "I'm going to the library.",
+      "Voy a la biblioteca."
+    ],
+    [
+      "I'm leaving the library now.",
+      "Ya me voy de la biblioteca."
+    ],
+    [
+      "We're leaving for Quito.",
+      "Nos vamos a Quito."
+    ],
+    [
+      "They left yesterday.",
+      "Se fueron ayer."
+    ]
+  ],
+  "situations": [
+    {
+      "scene": "Dile a una amistad adónde vas. / Tell a friend where you are going.",
+      "phrase": "I'm going to the library.",
+      "meaning": "Voy a la biblioteca."
+    },
+    {
+      "scene": "Estás a punto de salir de la biblioteca. Avísale a alguien. / You are about to leave the library. Tell someone.",
+      "phrase": "I'm leaving the library now.",
+      "meaning": "Ya me voy de la biblioteca."
+    },
+    {
+      "scene": "Tú y una amistad salen hacia Quito. / You and a friend are departing for Quito.",
+      "phrase": "We're leaving for Quito.",
+      "meaning": "Nos vamos a Quito."
+    },
+    {
+      "scene": "Explica que unas personas se fueron ayer. / Explain that some people departed yesterday.",
+      "phrase": "They left yesterday.",
+      "meaning": "Se fueron ayer."
+    }
+  ],
+  "checks": [
+    {
+      "prompt": "I'm _____ to the library. (Going.)",
+      "answer": "going",
+      "options": [
+        "going",
+        "leaving",
+        "leaving for",
+        "left"
+      ],
+      "note": "Destination / Destino."
+    },
+    {
+      "prompt": "I'm _____ the library now.",
+      "answer": "leaving",
+      "options": [
+        "going",
+        "leaving",
+        "leaving for",
+        "left"
+      ],
+      "note": "Departure / Salida."
+    },
+    {
+      "prompt": "We're _____ Quito. (Departing.)",
+      "answer": "leaving for",
+      "options": [
+        "going",
+        "leaving",
+        "leaving for",
+        "left"
+      ],
+      "note": "Irse can name a destination / Irse admite destino."
+    },
+    {
+      "prompt": "They _____ yesterday.",
+      "answer": "left",
+      "options": [
+        "going",
+        "leaving",
+        "leaving for",
+        "left"
+      ],
+      "note": "Past departure / Salida pasada."
+    }
+  ],
+  "sources": [
+    {
+      "label": "RAE / ASALE · 1",
+      "url": "https://temporalweb.asale.org/diccionario-estudiante/ir"
+    }
+  ]
+},
+{
+  "id": "future-when",
+  "title": "When… · past and future",
+  "explanation": "En inglés, una subordinada temporal futura con |when| normalmente usa presente: |when the meeting ends|, aunque la oración principal lleve |will|. Para un hecho pasado, usa el pasado correspondiente.",
+  "examples": [
+    [
+      "When the meeting ends, I'll call you.",
+      "Cuando termine la reunión, te llamaré."
+    ],
+    [
+      "When the meeting ended, I called you.",
+      "Cuando terminó la reunión, te llamé."
+    ],
+    [
+      "Let me know when you arrive.",
+      "Cuando llegues, avísame."
+    ]
+  ],
+  "situations": [
+    {
+      "scene": "Promete llamar cuando termine una reunión. / Promise to call when a meeting ends.",
+      "phrase": "When the meeting ends, I'll call you.",
+      "meaning": "Cuando termine la reunión, te llamaré."
+    },
+    {
+      "scene": "Describe una llamada que hiciste tras una reunión ayer. / Describe a call you made after a meeting yesterday.",
+      "phrase": "When the meeting ended, I called you.",
+      "meaning": "Cuando terminó la reunión, te llamé."
+    },
+    {
+      "scene": "Pide un mensaje cuando llegue una amistad. / Ask for a message after a friend's future arrival.",
+      "phrase": "Let me know when you arrive.",
+      "meaning": "Cuando llegues, avísame."
+    }
+  ],
+  "checks": [
+    {
+      "prompt": "When the meeting _____, I'll call you.",
+      "answer": "ends",
+      "options": [
+        "ends",
+        "ended",
+        "arrive"
+      ],
+      "note": "Future temporal clause / Subordinada temporal futura."
+    },
+    {
+      "prompt": "When the meeting _____, I called you.",
+      "answer": "ended",
+      "options": [
+        "ends",
+        "ended",
+        "arrive"
+      ],
+      "note": "Completed past / Pasado terminado."
+    },
+    {
+      "prompt": "Let me know when you _____.",
+      "answer": "arrive",
+      "options": [
+        "ends",
+        "ended",
+        "arrive"
+      ],
+      "note": "Future arrival / Llegada futura."
+    }
+  ],
+  "sources": [
+    {
+      "label": "RAE / ASALE · 1",
+      "url": "https://apps2.rae.es/BRAE_DB_PDF/TOMO_LXII/CCXXVI/Eberenz_289_385.pdf"
+    }
+  ]
+}
 ];
 const catalog={'es-EC':spanish,'en-US':english,'en-GB':english};
 // Text between pairs of | characters is in the language being studied.

@@ -1,4 +1,359 @@
 const phrases = [
+{
+  "en": "I have time tomorrow.",
+  "us": "I have time tomorrow.",
+  "uk": "I have time tomorrow.",
+  "es": "Tengo tiempo mañana.",
+  "natural": "Tengo tiempo mañana.",
+  "exactMatch": true,
+  "sharedSpanish": true,
+  "register": "Everyday · shared Spanish",
+  "verificationLabel": "Source-linked editorial example / Ejemplo editorial con fuentes",
+  "note": "Available time, not a clock time. General usage, not country-exclusive; editorial translation.",
+  "sourceUrls": [
+    "https://temporalweb.asale.org/diccionario-estudiante/tiempo",
+    "https://temporalweb.asale.org/dpd/hora",
+    "https://temporalweb.asale.org/dpd/vez"
+  ],
+  "alternatives": {
+    "es": [
+      {
+        "text": "Tengo tiempo libre mañana.",
+        "label": "Contextual wording / Variante contextual",
+        "note": "Available time, not a clock time."
+      }
+    ],
+    "en": [
+      {
+        "text": "I have some free time tomorrow.",
+        "label": "Alternative wording / Variante de redacción",
+        "note": "Available time, not a clock time."
+      }
+    ]
+  }
+},
+{
+  "en": "What time does the class start?",
+  "us": "What time does the class start?",
+  "uk": "What time does the class start?",
+  "es": "¿A qué hora empieza la clase?",
+  "natural": "¿A qué hora empieza la clase?",
+  "exactMatch": true,
+  "sharedSpanish": true,
+  "register": "Everyday · shared Spanish",
+  "verificationLabel": "Source-linked editorial example / Ejemplo editorial con fuentes",
+  "note": "Scheduled clock time. General usage, not country-exclusive; editorial translation.",
+  "sourceUrls": [
+    "https://temporalweb.asale.org/diccionario-estudiante/tiempo",
+    "https://temporalweb.asale.org/dpd/hora",
+    "https://temporalweb.asale.org/dpd/vez"
+  ],
+  "alternatives": {
+    "es": [
+      {
+        "text": "¿A qué hora comienza la clase?",
+        "label": "Contextual wording / Variante contextual",
+        "note": "Scheduled clock time."
+      }
+    ],
+    "en": [
+      {
+        "text": "What time does class begin?",
+        "label": "Alternative wording / Variante de redacción",
+        "note": "Scheduled clock time."
+      }
+    ]
+  }
+},
+{
+  "en": "It's time to get up.",
+  "us": "It's time to get up.",
+  "uk": "It's time to get up.",
+  "es": "Es hora de levantarse.",
+  "natural": "Es hora de levantarse.",
+  "exactMatch": true,
+  "sharedSpanish": true,
+  "register": "Everyday · shared Spanish",
+  "verificationLabel": "Source-linked editorial example / Ejemplo editorial con fuentes",
+  "note": "Moment to perform an action; ya adds immediacy. General usage, not country-exclusive; editorial translation.",
+  "sourceUrls": [
+    "https://temporalweb.asale.org/diccionario-estudiante/tiempo",
+    "https://temporalweb.asale.org/dpd/hora",
+    "https://temporalweb.asale.org/dpd/vez"
+  ],
+  "alternatives": {
+    "es": [
+      {
+        "text": "Ya es hora de levantarse.",
+        "label": "Contextual wording / Variante contextual",
+        "note": "Moment to perform an action; ya adds immediacy."
+      }
+    ],
+    "en": [
+      {
+        "text": "Time to get up.",
+        "label": "Alternative wording / Variante de redacción",
+        "note": "Moment to perform an action; ya adds immediacy."
+      }
+    ]
+  }
+},
+{
+  "en": "How many times did you call?",
+  "us": "How many times did you call?",
+  "uk": "How many times did you call?",
+  "es": "¿Cuántas veces llamaste?",
+  "natural": "¿Cuántas veces llamaste?",
+  "exactMatch": true,
+  "sharedSpanish": true,
+  "register": "Everyday · shared Spanish",
+  "verificationLabel": "Source-linked editorial example / Ejemplo editorial con fuentes",
+  "note": "Count occasions, not duration. General usage, not country-exclusive; editorial translation.",
+  "sourceUrls": [
+    "https://temporalweb.asale.org/diccionario-estudiante/tiempo",
+    "https://temporalweb.asale.org/dpd/hora",
+    "https://temporalweb.asale.org/dpd/vez"
+  ],
+  "alternatives": {
+    "es": [
+      {
+        "text": "¿Cuántas veces hiciste la llamada?",
+        "label": "Contextual wording / Variante contextual",
+        "note": "Count occasions, not duration."
+      }
+    ],
+    "en": [
+      {
+        "text": "How many times did you make the call?",
+        "label": "Alternative wording / Variante de redacción",
+        "note": "Count occasions, not duration."
+      }
+    ]
+  }
+},
+{
+  "en": "Whose keys are these?",
+  "us": "Whose keys are these?",
+  "uk": "Whose keys are these?",
+  "es": "¿De quién son estas llaves?",
+  "natural": "¿De quién son estas llaves?",
+  "exactMatch": true,
+  "sharedSpanish": true,
+  "register": "Everyday · shared Spanish",
+  "verificationLabel": "Source-linked editorial example / Ejemplo editorial con fuentes",
+  "note": "Ownership. General usage, not country-exclusive; editorial translation.",
+  "sourceUrls": [
+    "https://temporalweb.asale.org/dpd/qui%C3%A9n",
+    "https://temporalweb.asale.org/diccionario-estudiante/por",
+    "https://temporalweb.asale.org/diccionario-estudiante/para"
+  ],
+  "alternatives": {
+    "es": [
+      {
+        "text": "¿A quién le pertenecen estas llaves?",
+        "label": "Contextual wording / Variante contextual",
+        "note": "Ownership."
+      }
+    ],
+    "en": [
+      {
+        "text": "Who do these keys belong to?",
+        "label": "Alternative wording / Variante de redacción",
+        "note": "Ownership."
+      }
+    ]
+  }
+},
+{
+  "en": "Who are you having lunch with?",
+  "us": "Who are you having lunch with?",
+  "uk": "Who are you having lunch with?",
+  "es": "¿Con quién vas a almorzar?",
+  "natural": "¿Con quién vas a almorzar?",
+  "exactMatch": true,
+  "sharedSpanish": true,
+  "register": "Everyday · shared Spanish",
+  "verificationLabel": "Source-linked editorial example / Ejemplo editorial con fuentes",
+  "note": "Company; the present tense can ask about a plan; with whom is more formal. General usage, not country-exclusive; editorial translation.",
+  "sourceUrls": [
+    "https://temporalweb.asale.org/dpd/qui%C3%A9n",
+    "https://temporalweb.asale.org/diccionario-estudiante/por",
+    "https://temporalweb.asale.org/diccionario-estudiante/para"
+  ],
+  "alternatives": {
+    "es": [
+      {
+        "text": "¿Con quién almuerzas?",
+        "label": "Contextual wording / Variante contextual",
+        "note": "Company; the present tense can ask about a plan; with whom is more formal."
+      }
+    ],
+    "en": [
+      {
+        "text": "With whom are you having lunch?",
+        "label": "Alternative wording / Variante de redacción",
+        "note": "Company; the present tense can ask about a plan; with whom is more formal."
+      }
+    ]
+  }
+},
+{
+  "en": "Who is this message for?",
+  "us": "Who is this message for?",
+  "uk": "Who is this message for?",
+  "es": "¿Para quién es este mensaje?",
+  "natural": "¿Para quién es este mensaje?",
+  "exactMatch": true,
+  "sharedSpanish": true,
+  "register": "Everyday · shared Spanish",
+  "verificationLabel": "Source-linked editorial example / Ejemplo editorial con fuentes",
+  "note": "Intended recipient, not necessarily motive. General usage, not country-exclusive; editorial translation.",
+  "sourceUrls": [
+    "https://temporalweb.asale.org/dpd/qui%C3%A9n",
+    "https://temporalweb.asale.org/diccionario-estudiante/por",
+    "https://temporalweb.asale.org/diccionario-estudiante/para"
+  ],
+  "alternatives": {
+    "es": [
+      {
+        "text": "¿A quién va dirigido este mensaje?",
+        "label": "Contextual wording / Variante contextual",
+        "note": "Intended recipient, not necessarily motive."
+      }
+    ],
+    "en": [
+      {
+        "text": "Who is this message addressed to?",
+        "label": "Alternative wording / Variante de redacción",
+        "note": "Intended recipient, not necessarily motive."
+      }
+    ]
+  }
+},
+{
+  "en": "I'm going to the library.",
+  "us": "I'm going to the library.",
+  "uk": "I'm going to the library.",
+  "es": "Voy a la biblioteca.",
+  "natural": "Voy a la biblioteca.",
+  "exactMatch": true,
+  "sharedSpanish": true,
+  "register": "Everyday · shared Spanish",
+  "verificationLabel": "Source-linked editorial example / Ejemplo editorial con fuentes",
+  "note": "Movement toward a destination. General usage, not country-exclusive; editorial translation.",
+  "sourceUrls": [
+    "https://temporalweb.asale.org/diccionario-estudiante/ir"
+  ],
+  "alternatives": {
+    "es": [
+      {
+        "text": "Me dirijo a la biblioteca.",
+        "label": "Contextual wording / Variante contextual",
+        "note": "Movement toward a destination."
+      }
+    ],
+    "en": [
+      {
+        "text": "I'm heading to the library.",
+        "label": "Alternative wording / Variante de redacción",
+        "note": "Movement toward a destination."
+      }
+    ]
+  }
+},
+{
+  "en": "I'm leaving the library now.",
+  "us": "I'm leaving the library now.",
+  "uk": "I'm leaving the library now.",
+  "es": "Ya me voy de la biblioteca.",
+  "natural": "Ya me voy de la biblioteca.",
+  "exactMatch": true,
+  "sharedSpanish": true,
+  "register": "Everyday · shared Spanish",
+  "verificationLabel": "Source-linked editorial example / Ejemplo editorial con fuentes",
+  "note": "Departure from a place. General usage, not country-exclusive; editorial translation.",
+  "sourceUrls": [
+    "https://temporalweb.asale.org/diccionario-estudiante/ir"
+  ],
+  "alternatives": {
+    "es": [
+      {
+        "text": "Ahora salgo de la biblioteca.",
+        "label": "Contextual wording / Variante contextual",
+        "note": "Departure from a place."
+      }
+    ],
+    "en": [
+      {
+        "text": "I'm heading out of the library now.",
+        "label": "Alternative wording / Variante de redacción",
+        "note": "Departure from a place."
+      }
+    ]
+  }
+},
+{
+  "en": "We're leaving for Quito.",
+  "us": "We're leaving for Quito.",
+  "uk": "We're leaving for Quito.",
+  "es": "Nos vamos a Quito.",
+  "natural": "Nos vamos a Quito.",
+  "exactMatch": true,
+  "sharedSpanish": true,
+  "register": "Everyday · shared Spanish",
+  "verificationLabel": "Source-linked editorial example / Ejemplo editorial con fuentes",
+  "note": "Departure toward a destination. General usage, not country-exclusive; editorial translation.",
+  "sourceUrls": [
+    "https://temporalweb.asale.org/diccionario-estudiante/ir"
+  ],
+  "alternatives": {
+    "es": [
+      {
+        "text": "Salimos hacia Quito.",
+        "label": "Contextual wording / Variante contextual",
+        "note": "Departure toward a destination."
+      }
+    ],
+    "en": [
+      {
+        "text": "We're heading off to Quito.",
+        "label": "Alternative wording / Variante de redacción",
+        "note": "Departure toward a destination."
+      }
+    ]
+  }
+},
+{
+  "en": "They left yesterday.",
+  "us": "They left yesterday.",
+  "uk": "They left yesterday.",
+  "es": "Se fueron ayer.",
+  "natural": "Se fueron ayer.",
+  "exactMatch": true,
+  "sharedSpanish": true,
+  "register": "Everyday · shared Spanish",
+  "verificationLabel": "Source-linked editorial example / Ejemplo editorial con fuentes",
+  "note": "Past departure; the context identifies what place was left. General usage, not country-exclusive; editorial translation.",
+  "sourceUrls": [
+    "https://temporalweb.asale.org/diccionario-estudiante/ir"
+  ],
+  "alternatives": {
+    "es": [
+      {
+        "text": "Ayer se fueron.",
+        "label": "Contextual wording / Variante contextual",
+        "note": "Past departure; the context identifies what place was left."
+      }
+    ],
+    "en": [
+      {
+        "text": "They went away yesterday.",
+        "label": "Alternative wording / Variante de redacción",
+        "note": "Past departure; the context identifies what place was left."
+      }
+    ]
+  }
+},
   {
     en:"How are you doing?", es:"¿Cómo andas?", natural:"¿Cómo andas?",
     exactMatch:true, sharedSpanish:true,
@@ -4518,7 +4873,7 @@ async function renderTranslation({allowImported=false, allowMusic=false}={}) {
     ? "This reversal preserves the Ecuadorian slang sense selected in the previous translation. "
     : "";
   $("#usage-note").innerHTML = `<strong>${isCultural ? "Ecuadorian slang · " : ""}${phrase.register}</strong><span>${preservedNote}${phrase.note}${warning}</span>`;
-  if(phrase.evidenceExampleId){
+  if(Array.isArray(phrase.sourceUrls)){
     const links=phrase.sourceUrls.filter(url=>/^https:\/\//.test(url))
       .map((url,index)=>`<a href="${escapeHtml(url)}" target="_blank" rel="noopener noreferrer">Reference ${index+1} / Fuente ${index+1}</a>`).join(" · ");
     if(links)$("#usage-note").innerHTML+=`<p>Usage references / Fuentes de uso: ${links}</p>`;
